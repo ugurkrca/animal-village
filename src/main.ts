@@ -15,6 +15,19 @@ interface Save { v: Village; assign: Assignment; known: string[] }
 let v: Village, assign: Assignment, known: Set<string>;
 let selected: number | null = null, menu: number | null = null, bubble = '', report: FieldResult[] | null = null;
 
+// sprite sheet rows (see scripts/clean_sprites.py)
+const ROW = { idle: 0, walk: 1, work: 2, eat: 3, grumpy: 4, happy: 5 } as const;
+const sprite = (a: Animal, row: number) =>
+  `<span class="sprite" style="background-image:url(sprites/${a.species}.png);--row:${row}"></span>`;
+
+/** What an animal on a field looks like: after a day it shows how that day went there. */
+function fieldRow(a: Animal, plot: number) {
+  const worked = report?.find((f) => f.plot === plot)?.workers.some((w) => w.id === a.id);
+  const crop = cropAt(plot);
+  if (!worked || !crop) return ROW.work;
+  return a.tastes[crop] === 'likes' ? ROW.eat : a.tastes[crop] === 'dislikes' ? ROW.grumpy : ROW.work;
+}
+
 const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ v, assign, known: [...known] } satisfies Save));
 
 function start(seed: number) {
@@ -82,18 +95,23 @@ function buildHere(crop: Crop) {
   menu = null;
 }
 
+const notes = (a: Animal) =>
+  CROPS.filter((c) => known.has(`${a.id}:${c}`)).map((c) => `${c} ${TASTE_NOTE[a.tastes[c]]}`).join(' · ') || 'nothing known yet';
+
 function chip(a: Animal) {
-  const notes = CROPS.filter((c) => known.has(`${a.id}:${c}`)).map((c) => `${c} ${TASTE_NOTE[a.tastes[c]]}`);
-  return `<button class="chip ${selected === a.id ? 'sel' : ''}" data-animal="${a.id}">${a.name} the ${a.species}
-    <small>${notes.join(' · ') || 'unknown'}</small></button>`;
+  const plot = assign[a.id];
+  const row = selected === a.id ? ROW.happy : plot == null ? ROW.idle : fieldRow(a, plot);
+  return `<button class="chip ${selected === a.id ? 'sel' : ''}" data-animal="${a.id}" aria-label="${a.name} the ${a.species}">
+    ${sprite(a, row)}<span class="name">${a.name}</span></button>`;
 }
 
 function plotHtml(plot: number) {
   const p = v.plots[plot];
-  if (p.kind === 'locked') return `<div class="field locked" data-plot="${plot}"><b>Overgrown</b>clear: ${landCost(v)}</div>`;
-  if (p.kind === 'empty') return `<div class="field empty" data-plot="${plot}"><b>Cleared</b>build: ${fieldCost(v)}</div>`;
+  if (p.kind === 'locked') return `<div class="field locked" data-plot="${plot}"><span class="lock"></span><span class="tag">clear ${landCost(v)}</span></div>`;
+  if (p.kind === 'empty') return `<div class="field empty" data-plot="${plot}"><span class="tag">build ${fieldCost(v)}</span></div>`;
   const here = v.animals.filter((a) => assign[a.id] === plot);
-  return `<div class="field ${selected !== null ? 'target' : ''}" data-plot="${plot}"><b>${FIELD_NAME[p.crop]}</b>${here.map(chip).join('')}</div>`;
+  return `<div class="field ${selected !== null ? 'target' : ''}" data-plot="${plot}" style="--crop:url(sprites/crops/${p.crop}-mature.png)">
+    <span class="tag">${FIELD_NAME[p.crop]}</span><div class="crew">${here.map(chip).join('')}</div></div>`;
 }
 
 function reportHtml(fields: FieldResult[]) {
@@ -114,7 +132,7 @@ function reportHtml(fields: FieldResult[]) {
 
 function render() {
   const done = isComplete(v);
-  const barn = v.animals.filter((a) => assign[a.id] == null).map(chip).join('') || '<small>empty</small>';
+  const barn = v.animals.filter((a) => assign[a.id] == null).map(chip).join('') || '<small>Barn is empty</small>';
   const cost = fieldCost(v);
   const buildMenu = menu === null ? '' : `<div class="menu">${CROPS.map((c) =>
     `<button data-build="${c}" ${v.harvest < cost ? 'disabled' : ''}>${FIELD_NAME[c]} (${cost})</button>`).join('')}
@@ -123,10 +141,10 @@ function render() {
     ? `<div class="report"><b>Your village is complete!</b> It took ${v.day - 1} days.</div>
        <button class="big" data-act="same">Same village again</button><button class="big" data-act="new">New village</button>`
     : `<button class="big" data-act="end">End day ${v.day}</button>`;
-  document.getElementById('app')!.innerHTML = `<h1>Animal Village</h1>
-    <div class="bar"><span>Day ${v.day}</span><span>Harvest ${v.harvest}</span><span>#${v.seed}</span></div>
+  document.getElementById('app')!.innerHTML = `
+    <div class="bar"><span>Day ${v.day}</span><span><span class="basket"></span>${v.harvest}</span><span>${v.animals.length} animals</span></div>
     <div class="fields">${v.plots.map((_, i) => plotHtml(i)).join('')}</div>${buildMenu}
-    <div class="barn" data-barn><b>Barn</b> ${barn}</div>
+    <div class="barn" data-barn><span class="barn-art"></span><div class="crew">${barn}</div></div>
     <div class="bubble">${bubble}</div>${end}${report ? reportHtml(report) : ''}
     ${done ? '' : '<button class="big" data-act="new" style="background:#8a7a5a">New village</button>'}`;
 }
@@ -150,7 +168,11 @@ document.addEventListener('click', (e) => {
     const id = Number(chipEl.dataset.animal);
     // tapping an animal while holding another drops the held one where that animal is
     if (selected !== null && selected !== id) place(selected, target);
-    else selected = selected === id ? null : id;
+    else {
+      selected = selected === id ? null : id;
+      const a = v.animals[id];
+      if (selected !== null) bubble = `<b>${a.name} the ${a.species}</b>: ${notes(a)}. Tap a field.`;
+    }
   } else if (target !== null) tapPlot(target);
   else if (inBarn && selected !== null) place(selected, null);
   save();

@@ -204,15 +204,23 @@ Rule: **one surprise at a time**, always explained by an animal's line, never by
 - **Warm, cozy palette.** Earthy greens, wheat yellows, soft browns, cream backgrounds, with a few bright accent colours for crops and UI highlights. No neon, no purple gradients, no glossy effects.
 - **Pixel-perfect rendering:** nearest-neighbour scaling (no blur), whole-number scale factors.
 
-### 6.2 Proposed specs (to confirm once assets are chosen)
-- Tile size: **16×16 px**, drawn at 3–4× on phones.
-- Animal sprites: 16×16 or 24×24, with at least **idle**, **walk**, **working**, **eating** and **happy/grumpy** animations (2–4 frames each).
+### 6.2 Specs ✅ (decided 2026-12-23)
+- **Animals: 48×48** per frame (24×24 was too small for cute faces). One sheet per species: 4 frames × 6 rows: idle, walk, working, eating, grumpy/trampling, happy.
+- **Tiles and crops: 32×32. Barn: 64×64.**
+- Every animal wears a **red bandana** (#BA493A). 📋 Later it gets recoloured per animal in code, so individuals of the same species can be told apart.
 - Crops: each crop shows **growth stages** on its field, so the field visibly fills during the day report.
 - Fields: soil tiles with crops; overgrown plots show weeds and rocks; cleared plots show bare soil.
 - UI: pixel speech bubbles for animal lines, a simple pixel font, big tap targets (44px minimum).
 
 ### 6.3 Where the art comes from
-1. **Start with a ready-made asset pack** for consistency and speed:
+✅ **Current set (2026-12-23): generated with Gemini** from the prompts we wrote, then cleaned by `scripts/clean_sprites.py` (originals in `art/source/`, game-ready sprites in `public/sprites/`).
+- The AI draws each art pixel as a block on a flat **cyan #00FFFF** background (magenta fringed into the pink pig); the script shrinks it to true pixels, removes the cyan, reduces colours and steadies the feet.
+- Scores: animals 8–8.5/10, terrain 8, barn 8.5, crops 7 (thinner outlines than the animals; Gemini wouldn't match them after two tries).
+- Known quirks: the "hoe" is an axe in every working row; the horse's snort puff is light blue and partly removed.
+- ⚠️ Check Google's terms for commercial use of Gemini images before release.
+
+Earlier options, still valid for replacements:
+1. **A ready-made asset pack** for consistency and speed:
    - **Kenney** (kenney.nl): free, CC0 (usable for anything, even commercially). Clean but not very cute.
    - **itch.io** packs: search "cute pixel farm", "farm animals pixel". The cutest options are there, many free or a few dollars.
    - ⚠️ **Always check the license** before using a pack: some forbid commercial use or redistribution. Record every asset and its license in a `CREDITS.md`.
@@ -284,12 +292,12 @@ Options to consider later:
 | Step | What | Status |
 |---|---|---|
 | 1 | Squares prototype: 6 animals, 4 fields, 7 days, hidden tastes, clues | ✅ done, "the main idea works" |
-| 2 | Building and land: 3×3 grid, fields cost harvest, each field brings an animal, trampling, saving | ✅ built, waiting to be pushed |
+| 2 | Building and land: 3×3 grid, fields cost harvest, each field brings an animal, trampling, saving | ✅ done |
 | 3 | User writes real lines (4–6 per species × taste, arrivals, friend/rival) | 🔨 |
 | 4 | Daily surprises (one small change per day) | 🔨 |
 | 5 | Friends playtest via the link | 🔨 |
 | 6 | Progression gates + barn capacity | 📋 |
-| 7 | Choose asset pack, move to Pixi, cute pixel art + juice | 📋 after the squares version is fun |
+| 7 | Cute pixel art in the game (sprites, animations, terrain, crops, barn) | ✅ done without Pixi; juice still 📋 |
 | 8 | Audio: blips, music, SFX | 📋 |
 | 9 | Products (2–3 max), if they add decisions | 📋 ❓ |
 | 10 | itch.io page, public playtest | 📋 |
@@ -313,6 +321,8 @@ Options to consider later:
 | 2026-12-23 | Hated jobs trample crops | Without it, "everyone works" was always right; now benching is a choice |
 | 2026-12-23 | Web first, Capacitor later | Testers get a link; same code becomes an app later |
 | 2026-12-23 | Public GitHub repo + GitHub Pages | Free playable link for testers |
+| 2026-12-23 | Art from Gemini + cleanup script; animals 48×48, tiles 32×32 | AI can't hit a pixel grid on its own; 24×24 lost the faces |
+| 2026-12-23 | Sprites in plain HTML/CSS, no Pixi yet | Same rules and screen; CSS animation is enough for now |
 
 ---
 

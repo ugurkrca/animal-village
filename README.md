@@ -14,3 +14,5 @@ npm run build   # typecheck + production build in dist/
 - `src/sim.ts`: the rules (no DOM). A village is fully determined by its seed (`?seed=123`).
 - `src/lines.ts`: what the animals say. Edit freely.
 - `src/main.ts`: the screen.
+- `art/source/`: the original AI-generated sheets. `public/sprites/`: the game-ready sprites made from them by
+  `python3 scripts/clean_sprites.py` (needs `pip install pillow numpy`). Prompts and art rules: DESIGN.md section 6.
