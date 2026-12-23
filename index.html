@@ -5,13 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Animal Village (prototype)</title>
+  <meta name="claude:search" content="A cute pixel-art farming game where animal villagers work your fields. Place pigs, sheep, horses and cows on crops, listen to what they say to learn who likes what, build new fields and store enough harvest before winter. A cozy farm sim in the style of mobile village builders.">
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font: 15px/1.35 ui-monospace, Menlo, monospace; color: #3b2f22; -webkit-tap-highlight-color: transparent;
       background: #6c9a54 url(sprites/terrain/grass.png) 0 0 / 64px; image-rendering: pixelated; }
-    #app { max-width: 520px; margin-inline: auto; padding: calc(env(safe-area-inset-top) + 8px) 8px 24px; }
+    #app { max-width: 520px; margin-inline: auto; padding: 8px 8px 24px; }
     .panel, .bar, .bubble, .report, .menu { background: #fff9eb; border: 3px solid #3b2f22; border-radius: 8px; }
     .bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; font-weight: bold; margin-bottom: 8px; }
+    .bar small { font-weight: normal; opacity: .7; }
     .basket { display: inline-block; width: 32px; height: 32px; vertical-align: middle; margin-right: 4px; background: url(sprites/terrain/basket.png) 0 0 / 32px; }
 
     .farm { margin: 0 -8px; padding: 0 8px 4px; }
@@ -42,7 +44,15 @@
     .field.hover, .barn.hover { outline: 3px solid #ffe27a; outline-offset: -6px; }
     .chip .name { font-size: 10px; background: #fff9ebdd; padding: 0 4px; border-radius: 4px; margin-top: -4px; }
     .sprite { display: block; width: 48px; height: 48px; background-repeat: no-repeat; background-size: 192px 288px;
-      background-position: 0 calc(var(--row) * -48px); animation: frames .8s steps(4) infinite; }
+      background-position: 0 calc(var(--row) * -48px);
+      --t: .5s; animation: frames var(--t) steps(4) infinite, bob var(--t) ease-in-out infinite; }
+    /* each action its own speed (4 drawn frames per row); the bob runs at full frame rate on top, so motion feels smooth */
+    .sprite[data-row="0"] { --t: .9s; } /* idle: calm */
+    .sprite[data-row="1"] { --t: .45s; } /* walk */
+    .sprite[data-row="3"] { --t: .42s; } /* eat: munch munch */
+    .sprite[data-row="4"] { --t: .6s; } /* grumpy */
+    .sprite[data-row="5"] { --t: .36s; } /* happy hop */
+    @keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -2px; } }
     @keyframes frames { from { background-position-x: 0; } to { background-position-x: -192px; } }
     .chip.sel .sprite { filter: drop-shadow(2px 0 #ffe27a) drop-shadow(-2px 0 #ffe27a) drop-shadow(0 2px #ffe27a) drop-shadow(0 -2px #ffe27a); }
     @media (prefers-reduced-motion: reduce) { .sprite { animation: none; } }
@@ -51,6 +61,96 @@
     .barn-art { flex: none; width: 128px; height: 128px; background: url(sprites/barn.png) 0 0 / 128px; }
     .barn .crew { justify-content: flex-start; padding-bottom: 6px; }
     .barn small { background: #fff9ebdd; padding: 2px 6px; border-radius: 4px; margin-bottom: 8px; }
+    /* the empty barn talks: a speech bubble that bobs, pointing at the barn */
+    .empty-barn { position: relative; font-weight: bold; border: 2px solid #3b2f22; border-radius: 8px !important; padding: 4px 8px !important;
+      animation: bob 2.4s ease-in-out infinite; transform-origin: left bottom; }
+    .empty-barn::before { content: ''; position: absolute; left: -10px; bottom: 6px; border: 5px solid transparent; border-right-color: #3b2f22; }
+    @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-1.5deg); } }
+
+    /* morning event card: a little notice pinned under the top bar */
+    .event { margin: 8px 0 0; padding: 8px 12px; border: 3px solid #3b2f22; border-radius: 8px; background: #fff3c4;
+      box-shadow: 0 3px 0 #3b2f22; animation: drop .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+    .ev-rain { background: #d6ecff; } .ev-heat { background: #ffd9b8; } .ev-market { background: #e4f5c8; }
+    .ev-festival { background: #ffe1f0; } .ev-grumpy { background: #ece4f5; }
+    @keyframes drop { from { opacity: 0; transform: translateY(-14px) rotate(-2deg); } to { opacity: 1; transform: none; } }
+    /* morning lines over the animals: wrap to a few short lines */
+    .say.line { white-space: normal; width: max-content; max-width: 150px; font-weight: normal; line-height: 1.25; text-align: center; padding: 3px 6px; }
+    /* rain falls on the field the event names */
+    .field.rain::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(200, 225, 255, .75) 14px 16px); background-size: 40px 40px;
+      animation: rain .5s linear infinite; }
+    @keyframes rain { to { background-position: -8px 40px; } }
+
+    /* winter: pixel snowflakes drift down, the farm frosts over and the light turns cold */
+    #snow { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity 2s; }
+    [data-winter] #snow { opacity: 1; }
+    #snow i { position: absolute; top: -10px; width: var(--s); height: var(--s); background: #fff; box-shadow: 0 0 0 1px rgba(160, 190, 220, .5);
+      animation-name: fall, sway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite; animation-direction: normal, alternate; }
+    @keyframes fall { to { top: 105%; } }
+    @keyframes sway { from { margin-left: -12px; } to { margin-left: 12px; } }
+    .field:not(.locked)::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 3s;
+      background: linear-gradient(#fff 0 8%, rgba(255, 255, 255, .6) 16%, rgba(255, 255, 255, .12) 40%, transparent 70%); }
+    [data-winter] .field::after { opacity: 1; }
+    .sprite.winter { background-size: 192px 96px; }
+    .chip.cold .sprite { animation: frames .9s steps(4) infinite, shiver .12s linear infinite; }
+    .chip.cold::before { content: ''; position: absolute; z-index: 1; top: 6px; left: 50%; width: 20px; height: 8px; background: #fff;
+      border: 2px solid #3b2f22; border-bottom: 0; border-radius: 10px 10px 2px 2px; }
+    @keyframes shiver { 0%, 100% { translate: 0 0; } 25% { translate: -1px 0; } 75% { translate: 1px 0; } }
+    body[data-snowday] #snow { opacity: .55; }
+    /* the meadow under a thin layer of snow */
+    body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: #f4f8fc; opacity: 0; transition: opacity 3s; }
+    body[data-winter]::before { opacity: .62; }
+    body[data-winter] #sky { background: rgba(200, 220, 245, .25); }
+    @media (prefers-reduced-motion: reduce) { #snow i { animation: none; top: calc(var(--s) * 20); } .empty-barn, .field.rain::before, .event { animation: none; } }
+    .pop { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-weight: bold; font-size: 15px; color: #2d6b2d;
+      background: #fff9ebee; padding: 2px 8px; border-radius: 6px; opacity: 0; animation: pop .7s ease-out forwards; white-space: nowrap; }
+    .pop i { color: #a33; font-style: normal; }
+    @keyframes pop { from { opacity: 0; transform: translate(-50%, 20px); } 30% { opacity: 1; } to { opacity: 1; transform: translate(-50%, -6px); } }
+    /* the sky strip on top: the sun breathes there by day; at night the lights go down and the moon takes its place */
+    #heavens { position: relative; z-index: 6; height: calc(env(safe-area-inset-top) + 92px); overflow: hidden;
+      background: linear-gradient(#6fbcec, #c4e8ff); box-shadow: inset 0 -6px 0 rgba(255, 255, 255, .35); transition: background 1.2s; }
+    #heavens::before { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s;
+      background: radial-gradient(1.5px 1.5px at 12% 30%, #fff 99%, transparent), radial-gradient(1.5px 1.5px at 28% 62%, #fff 99%, transparent),
+        radial-gradient(2px 2px at 70% 25%, #fff 99%, transparent), radial-gradient(1.5px 1.5px at 84% 58%, #fff 99%, transparent),
+        radial-gradient(1.5px 1.5px at 40% 18%, #fff 99%, transparent), radial-gradient(2px 2px at 92% 20%, #fff 99%, transparent); }
+    [data-sky=dawn] #heavens { background: linear-gradient(#f2a46e, #ffe2b4); }
+    [data-sky=dusk] #heavens { background: linear-gradient(#d9673a, #f6b07a); }
+    [data-sky=night] #heavens { background: linear-gradient(#10173d, #28336b); }
+    body[data-winter] #heavens { background: linear-gradient(#4d5d88, #9fb2d2); }
+    [data-sky=night] #heavens::before, body[data-winter] #heavens::before { opacity: 1; }
+    .face { position: absolute; left: 50%; bottom: -2px; width: 96px; height: 96px; margin-left: -48px; image-rendering: pixelated;
+      background-size: 384px 192px; background-position: 0 calc(var(--r, 0) * -96px);
+      animation: face-frames 1.6s steps(4) infinite, breathe 3.2s ease-in-out infinite; transition: transform 1.2s ease-in-out, opacity 1.2s; }
+    #sun { background-image: url(sprites/sun.png); }
+    #moon { background-image: url(sprites/moon.png); transform: translateY(105%); opacity: 0; animation-duration: 1.6s, 4.4s; }
+    [data-sky=dusk] #sun { transform: translateY(28%); }
+    [data-sky=night] #sun, body[data-winter] #sun { transform: translateY(105%); opacity: 0; }
+    [data-sky=night] #moon, body[data-winter] #moon { transform: none; opacity: 1; }
+    @keyframes face-frames { from { background-position-x: 0; } to { background-position-x: -384px; } }
+    @keyframes breathe { 0%, 100% { scale: 1; } 50% { scale: 1.06; } }
+    @media (prefers-reduced-motion: reduce) { .face { animation: none; } }
+
+    /* day and night during the day show: a tint over the farm, stars at night */
+    #sky { position: fixed; inset: 0; z-index: 5; pointer-events: none; background: transparent; transition: background .9s ease; }
+    #sky::after { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease;
+      background: radial-gradient(2px 2px at 12% 8%, #fff9eb 99%, transparent), radial-gradient(2px 2px at 30% 15%, #fff9eb 99%, transparent),
+        radial-gradient(2px 2px at 52% 6%, #fff9eb 99%, transparent), radial-gradient(2px 2px at 70% 12%, #fff9eb 99%, transparent),
+        radial-gradient(2px 2px at 88% 5%, #fff9eb 99%, transparent), radial-gradient(2px 2px at 22% 28%, #fff9eb 99%, transparent),
+        radial-gradient(2px 2px at 63% 24%, #fff9eb 99%, transparent), radial-gradient(2px 2px at 92% 30%, #fff9eb 99%, transparent); }
+    [data-sky=dawn] #sky { background: rgba(255, 150, 90, .22); }
+        [data-sky=dusk] #sky { background: rgba(255, 120, 40, .28); }
+    [data-sky=night] #sky { background: rgba(20, 28, 70, .55); }
+    [data-sky=night] #sky::after { opacity: 1; }
+        [data-sky] .bubble, [data-sky] .bar, [data-sky] .skip { position: relative; z-index: 6; } /* the text stays readable */
+    .chip { position: relative; }
+    .say { position: absolute; bottom: 100%; left: 50%; z-index: 2; white-space: nowrap; font-size: 11px; font-weight: bold;
+      background: #fff9eb; border: 2px solid #3b2f22; border-radius: 8px; padding: 1px 6px; opacity: 0;
+      animation: say .35s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+    .say::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top-color: #3b2f22; }
+    @keyframes say { from { opacity: 0; transform: translate(-50%, 8px) scale(.5); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+    button.skip { background: #8a7a5a; }
+    .links { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    .links button.link { margin: 0; }
     button.link { display: block; margin: 14px auto 0; background: #fff9ebdd; border: 0; border-radius: 4px; padding: 6px 10px;
       font: inherit; font-size: 13px; color: #3b2f22; text-decoration: underline; }
     .menu { margin-top: 8px; padding: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -64,6 +164,9 @@
   </style>
 </head>
 <body>
+  <div id="sky" aria-hidden="true"></div>
+  <div id="heavens" aria-hidden="true"><span id="sun" class="face"></span><span id="moon" class="face"></span></div>
+  <div id="snow" aria-hidden="true"></div>
   <div id="app"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>

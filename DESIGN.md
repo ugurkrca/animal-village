@@ -171,23 +171,25 @@ From the original idea: milk, eggs, wool, and processed goods.
 - Processing buildings (dairy, mill, bakery) turn raw goods into more valuable goods, and need workers who don't mind the job.
 - ❓ This must not turn into a production-chain game with 40 items. Keep it to 2–3 products at most and see if it adds decisions.
 
-### 5.10 Daily variety 📋
+### 5.10 Daily variety: morning events ✅
 
-**The risk:** once a village is figured out, days play themselves. So each day should sometimes bring **one small surprise** that makes you rethink:
-- a field floods or gets crows and can't be used for a day
-- an animal's mood shifts ("Doris is sick of corn today")
-- a visitor asks for a specific crop for a bonus
-- weather that changes who works well (horses hate rain?)
+About 1 day in 3 (never day 1) brings an event, **announced in the morning before you place anyone**, so it's a decision, not noise. Same village → same events (the daily village stays fair).
+- **Rain:** one crop grows double (rain falls on that field)
+- **Hot day:** snackers eat twice as much
+- **Market day:** fields sell for 80% instead of 50%
+- **Harvest festival:** friends side by side get a bigger bonus
+- **Grumpy morning:** one farmer sulks in the barn and can't be placed
+- **Snow day:** everything grows 30% less, but it's too cold to snack (snackers become your best workers for a day); light snow falls all day
 
-Rule: **one surprise at a time**, always explained by an animal's line, never by a pop-up.
+📋 Later: the sun and moon announce the events ("Market day tomorrow, dear").
 
-### 5.11 Goals and the end of a village ✅ / 📋
+### 5.11 Goals and the end of a village: the winter season ✅
 
-- ✅ Prototype: fill all plots, and the game tells you how many days it took.
-- 📋 Full game ideas:
-  - a village is a "run": finish it, then start a new village (new seed, new animals) with something carried over (new species unlocked, cosmetics)
-  - a village score (days taken, happiness) to beat
-  - ❓ or one long village that keeps growing in stages: decide after playtests
+- A season is **15 days**. By winter the store must hold **350 harvest**, or the village has a hard winter.
+- Harvest is both money and winter store: **build or save** is the core tension. Fields can be **sold back for half** (80% on market day); the farmers stay.
+- Balance (300 bot villages): careful 95%, greedy (never stops building) 46%, careless 19%, **spamming End day 0%**. A test keeps it that way.
+- The ending is a **group photo by the barn**: hats, scarves and happy hops if you made it; shivering under snow if not.
+- 📋 Full game: carry something over between seasons (new species, cosmetics).
 
 ### 5.12 Saving ✅
 
@@ -323,6 +325,12 @@ Options to consider later:
 | 2026-12-23 | Public GitHub repo + GitHub Pages | Free playable link for testers |
 | 2026-12-23 | Art from Gemini + cleanup script; animals 48×48, tiles 32×32 | AI can't hit a pixel grid on its own; 24×24 lost the faces |
 | 2026-12-23 | Sprites in plain HTML/CSS, no Pixi yet | Same rules and screen; CSS animation is enough for now |
+| 2026-12-23 | 15-day season with a winter store target replaces "fill all plots" | Days were free, so spamming End day won; now days are scarce and saving vs building is the choice |
+| 2026-12-23 | Events announced in the morning, never revealed after | A surprise you can react to is a decision; one you can't is noise |
+| 2026-12-23 | Morning speech bubbles over the animals replace the report box | The clue appears where you make the next decision; numbers already show in the day show |
+| 2026-12-23 | Sun with shades and sleepy grandma moon breathe in a sky strip; no sun arc | Characters instead of a colour filter; the arc stuttered |
+| 2026-12-23 | ElevenLabs only for sound effects, not spoken lines | Most mobile players play muted; animals babble instead |
+| 2026-12-23 | More crops/animals only after the core is fun | Each crop adds a taste to learn for every animal; clues get thin |
 
 ---
 
