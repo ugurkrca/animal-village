@@ -44,6 +44,52 @@ def to_art_pixels(path: Path, cols: int, rows: int, cell: int) -> np.ndarray:
     return out
 
 
+OUTLINE = (59, 47, 34)  # #3B2F22, the art's outline colour
+
+
+def neighbours(m: np.ndarray) -> list:
+    """The 8 shifted copies of a mask, one per neighbour direction."""
+    p = np.pad(m, 1)
+    return [p[1 + dy:p.shape[0] - 1 + dy, 1 + dx:p.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx]
+
+
+def components(mask: np.ndarray) -> np.ndarray:
+    """Labels 8-connected blobs of the mask (0 = none)."""
+    labels = np.zeros(mask.shape, int)
+    n = 0
+    for y, x in zip(*np.nonzero(mask)):
+        if labels[y, x]:
+            continue
+        n += 1
+        stack = [(y, x)]
+        labels[y, x] = n
+        while stack:
+            cy, cx = stack.pop()
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    ny, nx = cy + dy, cx + dx
+                    if 0 <= ny < mask.shape[0] and 0 <= nx < mask.shape[1] and mask[ny, nx] and not labels[ny, nx]:
+                        labels[ny, nx] = n
+                        stack.append((ny, nx))
+    return labels
+
+
+def redraw_outline(a: np.ndarray, min_size: int = 30) -> np.ndarray:
+    """Paints a clean 1-pixel outline on the rim of every shape.
+
+    The AI's grid doesn't line up exactly with ours, so its thin outline comes out dashed
+    or missing after shrinking. Small bits (crumbs, sparkles) are left as they are.
+    """
+    a = a.copy()
+    op = a[..., 3] > 0
+    labels = components(op)
+    sizes = np.bincount(labels.ravel())
+    big = op & (sizes[labels] >= min_size)
+    rim = big & ~np.logical_and.reduce(neighbours(op))
+    a[rim, :3] = OUTLINE
+    return a
+
+
 def reduce_palette(a: np.ndarray, colours: int) -> np.ndarray:
     opaque = a[..., 3] > 0
     pts = Image.fromarray(a[opaque][None, :, :3], 'RGB').quantize(colours, method=Image.Quantize.MAXCOVERAGE, kmeans=3)
@@ -72,10 +118,10 @@ def save(a: np.ndarray, path: Path):
 
 def main():
     for name in ANIMALS:
-        sheet = reduce_palette(to_art_pixels(SRC / f'{name}.png', 4, 6, FRAME), 32)
+        sheet = reduce_palette(redraw_outline(to_art_pixels(SRC / f'{name}.png', 4, 6, FRAME)), 32)
         save(snap_feet(sheet, range(5)), OUT / f'{name}.png')  # row 6 (happy) hops on purpose
 
-    crops = reduce_palette(to_art_pixels(SRC / 'crops.png', 5, 4, 32), 32)
+    crops = reduce_palette(redraw_outline(to_art_pixels(SRC / 'crops.png', 5, 4, 32)), 32)
     for r, crop in enumerate(CROPS):
         for c, stage in enumerate(STAGES):
             save(crops[r * 32:(r + 1) * 32, c * 32:(c + 1) * 32], OUT / 'crops' / f'{crop}-{stage}.png')
@@ -83,11 +129,13 @@ def main():
     terrain = to_art_pixels(SRC / 'terrain.png', 4, 2, 32)
     terrain[:32, :, 3] = 255  # ground tiles fill the tile completely
     terrain[32:, :32, 3] = 255
+    terrain = reduce_palette(terrain, 24)  # the sheet came off-grid: fewer colours keep the tiles crisp
+    terrain[32:, 32:] = redraw_outline(terrain[32:, 32:])  # fence, basket, lock
     for i, name in enumerate(TERRAIN):
         r, c = divmod(i, 4)
         save(terrain[r * 32:(r + 1) * 32, c * 32:(c + 1) * 32], OUT / 'terrain' / f'{name}.png')
 
-    save(reduce_palette(to_art_pixels(SRC / 'barn.png', 1, 1, 64), 24), OUT / 'barn.png')
+    save(reduce_palette(redraw_outline(to_art_pixels(SRC / 'barn.png', 1, 1, 64)), 24), OUT / 'barn.png')
 
 
 if __name__ == '__main__':
