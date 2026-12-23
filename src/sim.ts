@@ -1,4 +1,4 @@
-// Pure rules: no DOM. A village is fully determined by its seed.
+// Pure rules: no DOM. A village is plain JSON and fully determined by its seed and your choices.
 
 export const CROPS = ['corn', 'carrot', 'apple', 'bean'] as const;
 export type Crop = (typeof CROPS)[number];
@@ -6,18 +6,23 @@ export const SPECIES = ['pig', 'sheep', 'horse', 'cow'] as const;
 export type Species = (typeof SPECIES)[number];
 export type Taste = 'likes' | 'dislikes' | 'wontEat';
 
-/** A species' usual favourite: a hint, not a rule (see makeVillage). */
+/** A species' usual favourite: a hint, not a rule. */
 export const FAVORITE: Record<Species, Crop> = { pig: 'corn', sheep: 'bean', horse: 'apple', cow: 'carrot' };
+const LOVER: Record<Crop, Species> = { corn: 'pig', bean: 'sheep', apple: 'horse', carrot: 'cow' };
 
-export const DAYS = 7;
+export const PLOTS = 9;
+export const START_OPEN = 3; // plot 0 starts as a corn field, the next two are cleared land
 export const FIELD_CAP = 2;
-export const VILLAGE_SIZE = 6;
 const BASE = 10;
-const OUTPUT: Record<Taste, number> = { likes: 1.8, wontEat: 1, dislikes: 0.5 };
+const OUTPUT: Record<Taste, number> = { likes: 1.8, wontEat: 1, dislikes: 0.3 };
 const EATS = 6; // what a worker who likes the crop eats; doubled when a friend on the field likes it too
+const TRAMPLES = 9; // what a worker who hates the job ruins
 const FRIEND_BONUS = 1.2;
 const RIVAL_PENALTY = 0.7;
 const HINT_CHANCE = 0.5;
+const ARRIVAL_LOVES_CROP = 0.6; // a new orchard usually brings a horse
+const FIELD_BASE = 30, FIELD_GROWTH = 1.3;
+const LAND_BASE = 25, LAND_GROWTH = 1.3;
 
 export interface Animal {
   id: number; // also its index in the village
@@ -26,14 +31,27 @@ export interface Animal {
   tastes: Record<Crop, Taste>;
   /** Whether it drops a clue when you place it on that crop (fixed, so re-placing can't re-roll). */
   hints: Record<Crop, boolean>;
-  friend: number;
+  friend: number; // -1: none yet
   rival: number;
 }
 
-export type Assignment = Record<number, Crop | null>;
+export type Plot = { kind: 'locked' } | { kind: 'empty' } | { kind: 'field'; crop: Crop };
 
-export interface WorkerResult { id: number; out: number; ate: number; withFriend: boolean; withRival: boolean }
-export interface FieldResult { crop: Crop; produced: number; eaten: number; net: number; workers: WorkerResult[] }
+export interface Village {
+  seed: number;
+  day: number;
+  harvest: number; // also the money you build with
+  plots: Plot[];
+  animals: Animal[];
+  built: number; // fields built so far (prices rise with it)
+  cleared: number; // plots of land cleared so far
+}
+
+/** Which plot each animal works today; missing or null = stays in the barn. */
+export type Assignment = Record<number, number | null>;
+
+export interface WorkerResult { id: number; out: number; /** eaten if it likes the crop, trampled if it hates the job */ ate: number; withFriend: boolean; withRival: boolean }
+export interface FieldResult { plot: number; crop: Crop; produced: number; eaten: number; net: number; workers: WorkerResult[] }
 
 const NAMES = ['Doris', 'Bram', 'Moss', 'Pip', 'Hattie', 'Otto', 'Clover', 'Gus', 'Wren', 'Tilly', 'Barley', 'Nell', 'Fern', 'Rufus'];
 
@@ -48,14 +66,7 @@ export function rng(seed: number): () => number {
   };
 }
 
-function shuffle<T>(xs: T[], r: () => number): T[] {
-  const a = [...xs];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+const pick = <T>(xs: readonly T[], r: () => number) => xs[Math.floor(r() * xs.length)];
 
 function rollTaste(r: () => number, favorite: boolean): Taste {
   const x = r();
@@ -63,77 +74,105 @@ function rollTaste(r: () => number, favorite: boolean): Taste {
   return x < 0.2 ? 'likes' : x < 0.7 ? 'wontEat' : 'dislikes';
 }
 
-export function makeVillage(seed: number): Animal[] {
-  const r = rng(seed);
-  const names = shuffle(NAMES, r);
-  const animals: Animal[] = [];
-  for (let id = 0; id < VILLAGE_SIZE; id++) {
-    const species = SPECIES[Math.floor(r() * SPECIES.length)];
-    const tastes = {} as Record<Crop, Taste>;
-    const hints = {} as Record<Crop, boolean>;
-    for (const c of CROPS) {
-      tastes[c] = rollTaste(r, FAVORITE[species] === c);
-      hints[c] = r() < HINT_CHANCE;
-    }
-    animals.push({ id, name: names[id], species, tastes, hints, friend: -1, rival: -1 });
+/** A newcomer drawn in by a field of `crop`. Each arrival has its own random stream, so the order of builds shapes who comes. */
+function arrive(v: Village, crop: Crop): Animal {
+  const id = v.animals.length;
+  const r = rng(v.seed * 7919 + id);
+  const species = r() < ARRIVAL_LOVES_CROP ? LOVER[crop] : pick(SPECIES, r);
+  const tastes = {} as Record<Crop, Taste>;
+  const hints = {} as Record<Crop, boolean>;
+  for (const c of CROPS) {
+    tastes[c] = rollTaste(r, FAVORITE[species] === c);
+    hints[c] = r() < HINT_CHANCE;
   }
-  // a ring of pairs: each animal has one friend and one rival
-  const order = shuffle(animals.map((a) => a.id), r);
-  for (let i = 0; i < order.length; i += 2) {
-    animals[order[i]].friend = order[i + 1];
-    animals[order[i + 1]].friend = order[i];
+  const used = new Set(v.animals.map((a) => a.name));
+  const free = NAMES.filter((n) => !used.has(n));
+  const a: Animal = { id, name: free.length ? pick(free, r) : `Critter ${id}`, species, tastes, hints, friend: -1, rival: -1 };
+  // pair with someone still waiting for a friend / a rival (never the same one)
+  const lonely = v.animals.filter((b) => b.friend === -1);
+  if (lonely.length) {
+    const b = pick(lonely, r);
+    a.friend = b.id; b.friend = id;
   }
-  for (let i = 1; i < order.length; i += 2) {
-    const a = order[i], b = order[(i + 1) % order.length];
-    animals[a].rival = b;
-    animals[b].rival = a;
+  const calm = v.animals.filter((b) => b.rival === -1 && b.id !== a.friend);
+  if (calm.length) {
+    const b = pick(calm, r);
+    a.rival = b.id; b.rival = id;
   }
-  return animals;
+  v.animals.push(a);
+  return a;
 }
 
-export function runDay(animals: Animal[], assign: Assignment): FieldResult[] {
-  return CROPS.map((crop) => {
-    const here = new Set(animals.filter((a) => assign[a.id] === crop).map((a) => a.id));
+export function makeVillage(seed: number): Village {
+  const plots: Plot[] = Array.from({ length: PLOTS }, (_, i) => (i < START_OPEN ? { kind: 'empty' } : { kind: 'locked' }));
+  plots[0] = { kind: 'field', crop: 'corn' };
+  const v: Village = { seed, day: 1, harvest: 0, plots, animals: [], built: 0, cleared: 0 };
+  arrive(v, 'corn');
+  arrive(v, pick(CROPS, rng(seed)));
+  return v;
+}
+
+export const fieldCost = (v: Village) => Math.round(FIELD_BASE * FIELD_GROWTH ** v.built);
+export const landCost = (v: Village) => Math.round(LAND_BASE * LAND_GROWTH ** v.cleared);
+export const isComplete = (v: Village) => v.plots.every((p) => p.kind === 'field');
+
+/** Builds a field on cleared land; returns the animal it draws in, or null if not possible. */
+export function build(v: Village, plot: number, crop: Crop): Animal | null {
+  const cost = fieldCost(v);
+  if (v.plots[plot]?.kind !== 'empty' || v.harvest < cost) return null;
+  v.harvest -= cost;
+  v.plots[plot] = { kind: 'field', crop };
+  v.built++;
+  return arrive(v, crop);
+}
+
+export function clearLand(v: Village, plot: number): boolean {
+  const cost = landCost(v);
+  if (v.plots[plot]?.kind !== 'locked' || v.harvest < cost) return false;
+  v.harvest -= cost;
+  v.plots[plot] = { kind: 'empty' };
+  v.cleared++;
+  return true;
+}
+
+export function canPlace(v: Village, assign: Assignment, id: number, plot: number): boolean {
+  if (v.plots[plot]?.kind !== 'field') return false;
+  return v.animals.filter((a) => a.id !== id && assign[a.id] === plot).length < FIELD_CAP;
+}
+
+export function runDay(v: Village, assign: Assignment): FieldResult[] {
+  const out: FieldResult[] = [];
+  v.plots.forEach((p, plot) => {
+    if (p.kind !== 'field') return;
+    const crop = p.crop;
+    const here = new Set(v.animals.filter((a) => assign[a.id] === plot).map((a) => a.id));
     let produced = 0, eaten = 0;
     const workers: WorkerResult[] = [];
     for (const id of here) {
-      const a = animals[id];
+      const a = v.animals[id];
       const withFriend = here.has(a.friend), withRival = here.has(a.rival);
-      let out = BASE * OUTPUT[a.tastes[crop]];
-      if (withFriend) out *= FRIEND_BONUS;
-      if (withRival) out *= RIVAL_PENALTY;
-      const ate = a.tastes[crop] !== 'likes' ? 0 : withFriend && animals[a.friend].tastes[crop] === 'likes' ? EATS * 2 : EATS;
-      produced += out;
+      let made = BASE * OUTPUT[a.tastes[crop]];
+      if (withFriend) made *= FRIEND_BONUS;
+      if (withRival) made *= RIVAL_PENALTY;
+      const taste = a.tastes[crop];
+      const ate = taste === 'dislikes' ? TRAMPLES : taste !== 'likes' ? 0 : withFriend && v.animals[a.friend].tastes[crop] === 'likes' ? EATS * 2 : EATS;
+      produced += made;
       eaten += ate;
-      workers.push({ id, out: Math.round(out), ate, withFriend, withRival });
+      workers.push({ id, out: Math.round(made), ate, withFriend, withRival });
     }
     produced = Math.round(produced);
     eaten = Math.min(eaten, produced);
-    return { crop, produced, eaten, net: produced - eaten, workers };
+    out.push({ plot, crop, produced, eaten, net: produced - eaten, workers });
   });
+  return out;
 }
 
 export const dayTotal = (fields: FieldResult[]) => fields.reduce((s, f) => s + f.net, 0);
 
-/** The best single day this village allows (brute force: 5^6 assignments). */
-export function bestDay(animals: Animal[]): number {
-  const slots: (Crop | null)[] = [...CROPS, null];
-  let best = 0;
-  const assign: Assignment = {};
-  const go = (i: number) => {
-    if (i === animals.length) {
-      best = Math.max(best, dayTotal(runDay(animals, assign)));
-      return;
-    }
-    for (const s of slots) {
-      if (s && animals.filter((a) => a.id < i && assign[a.id] === s).length >= FIELD_CAP) continue;
-      assign[i] = s;
-      go(i + 1);
-    }
-  };
-  go(0);
-  return best;
+/** Plays the day: adds the harvest and moves to the next morning. */
+export function endDay(v: Village, assign: Assignment): FieldResult[] {
+  const fields = runDay(v, assign);
+  v.harvest += dayTotal(fields);
+  v.day++;
+  return fields;
 }
-
-/** Harvest goal for the week: someone who learns the village by mid-week makes it. */
-export const weekTarget = (animals: Animal[]) => Math.round(bestDay(animals) * DAYS * 0.75);

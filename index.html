@@ -11,13 +11,19 @@
       padding: env(safe-area-inset-top) 12px 24px; max-width: 520px; margin-inline: auto; -webkit-tap-highlight-color: transparent; }
     h1 { font-size: 18px; margin: 12px 0 4px; }
     .bar { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px; }
-    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .field { border: 3px solid #7a5a3a; background: #d9c79a; min-height: 110px; padding: 6px; border-radius: 6px; }
+    .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .field { border: 3px solid #7a5a3a; background: #d9c79a; min-height: 120px; padding: 4px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+    .field.empty { background: #c9b98a; border-style: dashed; color: #6b5a40; }
+    .field.locked { background: #8f9a6a; border-color: #5d6a3c; color: #2f3a1c; }
+    .menu { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .menu button { padding: 12px 6px; font: inherit; font-size: 14px; border: 2px solid #3b2f22; background: #fff8e8; border-radius: 6px; }
+    .menu button:disabled { opacity: .4; }
     .field.target { outline: 3px dashed #3c7a3c; }
     .field b { display: block; margin-bottom: 4px; }
+    .barn .chip { display: inline-block; width: auto; }
     .barn { margin-top: 10px; border: 3px solid #8a3c2c; background: #e8d2c0; padding: 6px; border-radius: 6px; min-height: 70px; }
-    .chip { display: inline-block; border: 2px solid #3b2f22; background: #fff8e8; border-radius: 6px; padding: 6px 8px; margin: 3px;
-      min-height: 44px; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+    .chip { display: block; width: 100%; font-size: 13px; border: 2px solid #3b2f22; background: #fff8e8; border-radius: 6px; padding: 6px 8px; margin: 3px;
+      min-height: 44px; cursor: pointer; font: inherit; font-size: 13px; color: inherit; text-align: left; }
     .chip.sel { background: #ffe27a; }
     .chip small { display: block; font-size: 11px; opacity: .75; }
     .bubble { margin: 10px 0; padding: 10px; background: #fff; border: 2px solid #3b2f22; border-radius: 10px; min-height: 48px; }

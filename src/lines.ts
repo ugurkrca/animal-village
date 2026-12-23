@@ -27,3 +27,5 @@ export const LINES: Record<Species, Record<Taste, string[]>> = {
 
 export const FRIEND_LINE = '{a} works happily next to {b}.';
 export const RIVAL_LINE = '{a} keeps glaring at {b}.';
+
+export const ARRIVAL_LINE = '{name} the {species} moved in, drawn by the smell of {crop}.';
