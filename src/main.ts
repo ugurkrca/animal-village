@@ -108,9 +108,14 @@ function chip(a: Animal) {
 function plotHtml(plot: number) {
   const p = v.plots[plot];
   if (p.kind === 'locked') return `<div class="field locked" data-plot="${plot}"><span class="lock"></span><span class="tag">clear ${landCost(v)}</span></div>`;
-  if (p.kind === 'empty') return `<div class="field empty" data-plot="${plot}"><span class="tag">build ${fieldCost(v)}</span></div>`;
+  if (p.kind === 'empty') return `<div class="field empty" data-plot="${plot}"><span class="tag">+ build ${fieldCost(v)}</span></div>`;
   const here = v.animals.filter((a) => assign[a.id] === plot);
-  return `<div class="field ${selected !== null ? 'target' : ''}" data-plot="${plot}" style="--crop:url(sprites/crops/${p.crop}-mature.png)">
+  // three rows of crops; after a day, a row shows the damage: chewed if someone ate, flattened if someone stomped
+  const day = report?.find((f) => f.plot === plot);
+  const tastes = day?.workers.map((w) => v.animals[w.id].tastes[p.crop]) ?? [];
+  const row = (stage: string) => `url(sprites/crops/${p.crop}-${stage}.png)`;
+  const rows = [row('mature'), tastes.includes('likes') ? row('eaten') : row('mature'), row('mature'), tastes.includes('dislikes') ? row('trampled') : row('growing')];
+  return `<div class="field ${selected !== null ? 'target' : ''}" data-plot="${plot}" style="--r1:${rows[0]};--r2:${rows[1]};--r3:${rows[2]};--r4:${rows[3]}">
     <span class="tag">${FIELD_NAME[p.crop]}</span><div class="crew">${here.map(chip).join('')}</div></div>`;
 }
 
@@ -143,13 +148,73 @@ function render() {
     : `<button class="big" data-act="end">End day ${v.day}</button>`;
   document.getElementById('app')!.innerHTML = `
     <div class="bar"><span>Day ${v.day}</span><span><span class="basket"></span>${v.harvest}</span><span>${v.animals.length} animals</span></div>
-    <div class="fields">${v.plots.map((_, i) => plotHtml(i)).join('')}</div>${buildMenu}
-    <div class="barn" data-barn><span class="barn-art"></span><div class="crew">${barn}</div></div>
+    <div class="farm"><div class="fence"></div>
+      <div class="fields">${v.plots.map((_, i) => plotHtml(i)).join('')}</div>
+      <div class="barn" data-barn><span class="barn-art"></span><div class="crew">${barn}</div></div></div>${buildMenu}
     <div class="bubble">${bubble}</div>${end}${report ? reportHtml(report) : ''}
-    ${done ? '' : '<button class="big" data-act="new" style="background:#8a7a5a">New village</button>'}`;
+    ${done ? '' : '<button class="link" data-act="new">Start a new village</button>'}`;
 }
 
+// Drag and drop: hold an animal and drag it to a field or the barn. A short tap still selects.
+let drag: { id: number; x: number; y: number; ghost: HTMLElement | null; over: HTMLElement | null } | null = null;
+let dragEndedAt = 0;
+
+/** The clue comes while you hover, before you let go. */
+function hoverHint(id: number, el: HTMLElement | null) {
+  const b = document.querySelector('.bubble');
+  if (!b) return;
+  const a = v.animals[id];
+  const plot = el?.dataset.plot != null ? Number(el.dataset.plot) : null;
+  const crop = plot != null ? cropAt(plot) : null;
+  b.innerHTML = !el ? `${a.name} looks around.`
+    : el.dataset.barn != null ? `${a.name} would go back to the barn.`
+    : !crop ? 'Build a field there first.'
+    : a.hints[crop] ? say(a, crop, v.day) : `${a.name} sniffs the ${CROP_NAME[crop]}... and says nothing.`;
+}
+
+document.addEventListener('pointerdown', (e) => {
+  const chipEl = (e.target as HTMLElement).closest<HTMLElement>('[data-animal]');
+  if (chipEl && !isComplete(v)) drag = { id: Number(chipEl.dataset.animal), x: e.clientX, y: e.clientY, ghost: null, over: null };
+});
+
+document.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return; // still a tap
+    drag.ghost = document.createElement('div');
+    drag.ghost.className = 'ghost';
+    drag.ghost.innerHTML = sprite(v.animals[drag.id], ROW.walk);
+    document.body.append(drag.ghost);
+    document.querySelector(`[data-animal="${drag.id}"]`)?.classList.add('lifted');
+  }
+  drag.ghost.style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 44}px)`;
+  const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-plot], [data-barn]') ?? null;
+  if (under !== drag.over) {
+    drag.over?.classList.remove('hover');
+    under?.classList.add('hover');
+    drag.over = under;
+    hoverHint(drag.id, under);
+  }
+});
+
+function endDrag(drop: boolean) {
+  const d = drag;
+  drag = null;
+  if (!d?.ghost) return; // it was a tap: the click handler takes it
+  d.ghost.remove();
+  dragEndedAt = performance.now();
+  if (drop && d.over) {
+    const plot = d.over.dataset.plot;
+    place(d.id, plot != null ? Number(plot) : null);
+    save();
+  }
+  render();
+}
+document.addEventListener('pointerup', () => endDrag(true));
+document.addEventListener('pointercancel', () => endDrag(false));
+
 document.addEventListener('click', (e) => {
+  if (performance.now() - dragEndedAt < 300) return; // the click a drag leaves behind
   const el = e.target as HTMLElement;
   const act = el.closest<HTMLElement>('[data-act]')?.dataset.act;
   const crop = el.closest<HTMLElement>('[data-build]')?.dataset.build as Crop | undefined;
