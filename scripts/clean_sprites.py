@@ -110,6 +110,16 @@ def snap_feet(sheet: np.ndarray, rows: range) -> np.ndarray:
     return sheet
 
 
+def drop_crumbs(a: np.ndarray, min_size: int = 40) -> np.ndarray:
+    """Removes small loose blobs (the AI likes to add floating hearts and sparkles)."""
+    a = a.copy()
+    op = a[..., 3] > 0
+    labels = components(op)
+    sizes = np.bincount(labels.ravel())
+    a[op & (sizes[labels] < min_size)] = 0
+    return a
+
+
 def save(a: np.ndarray, path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(a, 'RGBA').save(path)
@@ -136,6 +146,15 @@ def main():
         save(terrain[r * 32:(r + 1) * 32, c * 32:(c + 1) * 32], OUT / 'terrain' / f'{name}.png')
 
     save(reduce_palette(redraw_outline(to_art_pixels(SRC / 'barn.png', 1, 1, 64)), 24), OUT / 'barn.png')
+
+    # winter clothes for the season's end: row 1 idle, row 2 happy hop (same frames as the main sheets)
+    for name in ANIMALS:
+        sheet = reduce_palette(redraw_outline(drop_crumbs(to_art_pixels(SRC / f'{name}-winter.png', 4, 2, FRAME))), 32)
+        save(snap_feet(sheet, range(1)), OUT / f'{name}-winter.png')
+
+    # the sky's two faces: row 1 breathing, row 2 sun peeks over its shades / moon yawns
+    for name in ('sun', 'moon'):
+        save(reduce_palette(redraw_outline(drop_crumbs(to_art_pixels(SRC / f'{name}.png', 4, 2, 64))), 24), OUT / f'{name}.png')
 
 
 if __name__ == '__main__':
