@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { survivalRate } from './bots';
-import { awayBonus, build, clearLand, hire, hireCost, MAX_FARMERS, dailySeed, endDay, fieldCost, landCost, makeVillage, runDay, seasonOver, sellField, worth, foxPaid, nextSeason, FOX, buyUpgrade, upgradeCost, level } from './sim';
+import { awayBonus, build, clearLand, hire, hireCost, MAX_FARMERS, dailySeed, endDay, fieldCost, landCost, makeVillage, runDay, seasonOver, sellField, sellValue, rescueValue, worth, foxPaid, nextSeason, FOX, buyUpgrade, upgradeCost, level } from './sim';
 
 /** A village with two farmers (corn and apple fields, a second farmer hired), store emptied again. */
 function twoFarmers(seed: number) {
@@ -158,6 +158,17 @@ describe('village', () => {
     v.coins = 1000; build(v, 0, 'corn');
     v.event = { kind: 'market' };
     expect(sellField(v, 0)).toBe(Math.round(fieldCost({ ...v, built: 0 }) * 0.8));
+  });
+
+  it('last chance: selling every field but one adds up the falling sell prices, and changes nothing', () => {
+    const v = makeVillage(3);
+    v.coins = 1000; build(v, 1, 'apple'); build(v, 2, 'carrot'); // 3 fields
+    const before = JSON.stringify(v), first = sellValue(v);
+    const rescue = rescueValue(v);
+    expect(JSON.stringify(v)).toBe(before); // only a what-if
+    expect(sellField(v, 1) + sellField(v, 2)).toBe(rescue);
+    expect(rescue).toBeGreaterThan(first);
+    expect(rescueValue(v)).toBe(0); // one field left: nothing to sell
   });
 
   it('morning events: rain doubles a crop; same village, same events', () => {

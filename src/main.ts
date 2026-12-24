@@ -2,7 +2,7 @@
 import { ARRIVAL_LINE, LINES } from './lines';
 import { duckMusic, musicOff, muted, play, playInOrder, setMusicOff, setMuted, stopScene, unlock, type Sound } from './sfx';
 import {
-  CROPS, FOX, MAX_FARMERS, SEASON_DAYS, awayBonus, foxPaid, nextSeason, nextFoxPrice, worth, buyUpgrade, level, upgradeCost, UPGRADE_MAX, type Upgrade, build, canPlace, hire, hireCost, clearLand, dailySeed, dayTotal, endDay, fieldCost, landCost,
+  CROPS, FOX, MAX_FARMERS, SEASON_DAYS, awayBonus, foxPaid, nextSeason, nextFoxPrice, rescueValue, worth, buyUpgrade, level, upgradeCost, UPGRADE_MAX, type Upgrade, build, canPlace, hire, hireCost, clearLand, dailySeed, dayTotal, endDay, fieldCost, landCost,
   makeVillage, rng, seasonOver, sellField, sellValue, type DayEvent,
   type Animal, type Assignment, type Crop, type FieldResult, type Taste, type Village,
 } from './sim';
@@ -14,7 +14,7 @@ const SAVE_KEY = 'animal-village-save';
 
 const DAILY_KEY = 'animal-village-daily'; // best days per daily date
 
-interface Save { v: Village; assign: Assignment; known: string[]; daily?: string; lastVisit?: string }
+interface Save { v: Village; assign: Assignment; known: string[]; daily?: string; lastVisit?: string; lastChance?: boolean }
 
 let v: Village, assign: Assignment, known: Set<string>, daily: string | undefined;
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
@@ -40,7 +40,12 @@ function fieldRow(a: Animal, plot: number) {
   return a.tastes[crop] === 'likes' ? ROW.eat : a.tastes[crop] === 'dislikes' ? ROW.grumpy : ROW.work;
 }
 
-const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ v, assign, known: [...known], daily, lastVisit: today() } satisfies Save));
+const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify({ v, assign, known: [...known], daily, lastVisit: today(), lastChance } satisfies Save));
+/** Day 15 is over and the truck has gone (not while you're still selling fields to make up the difference). */
+const over = () => seasonOver(v) && !lastChance;
+// the last chance: short after the final harvest, but selling fields could still pay the fox; the truck waits until you send it
+let lastChance = false;
+const lastChanceText = () => `<b>The fox wants ${v.foxPrice - worth(v)} more crops!</b> Tap fields to sell them, then send the truck.`;
 
 function start(seed: number, dailyDate?: string) {
   v = makeVillage(seed);
@@ -59,6 +64,7 @@ function load() {
     const s: Save = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
     if (s && (!urlSeed || s.v.seed === urlSeed)) {
       ({ v, assign, daily } = s);
+      lastChance = !!s.lastChance;
       const old = v as unknown as { harvest?: number; basket?: Record<Crop, number> };
       if (v.coins == null) Object.assign(v, { coins: old.harvest ?? 0, season: 1, foxPrice: FOX.base }); // from before the fox
       if (old.basket) { v.coins += Object.values(old.basket).reduce((a, b) => a + b, 0); delete old.basket; } // from the daily-truck days: crops are the money now
@@ -154,6 +160,7 @@ function sellHere() {
   play('coins');
   for (const a of v.animals) if (assign[a.id] === plot) assign[a.id] = null;
   bubble = `Sold the ${FIELD_NAME[p.crop]} for <b>${gain}</b>. Its farmers head back to the barn.`;
+  if (lastChance) bubble = foxPaid(v) ? `<b>That's enough!</b> Send the truck.` : lastChanceText();
 }
 
 function buildHere(crop: Crop) {
@@ -241,7 +248,7 @@ const FOX_LINES = ['Nice little farm. Shame if it were... mine.', 'Tick tock, ol
 
 /** The truck waits all season and drives the whole basket to town on the last day, before the fox counts. */
 function truck() {
-  const done = seasonOver(v) && !show;
+  const done = over() && !show;
   if (done && since(endAt) >= TRUCK_DRIVE) return '';
   return `<button class="truck ${done ? 'leaving' : ''}" data-act="truck" aria-label="The market truck" ${done ? `style="animation-delay:-${since(endAt).toFixed(2)}s"` : ''}>
     ${done ? '' : `<span class="sign">Day ${SEASON_DAYS}</span>`}<span class="body ${done ? 'loaded' : ''}"></span></button>`;
@@ -250,7 +257,7 @@ function truck() {
 function fox() {
   const anim = (kind: string, t: number) => `<div class="fox ${kind}" style="animation-delay:0s,-${since(t).toFixed(2)}s,-${since(t).toFixed(2)}s"></div>`;
   const foxIn = endAt + TRUCK_DRIVE * 1000; // he steps in once the truck has gone
-  if (seasonOver(v) && !show) return since(foxIn) < 0 ? '' : foxPaid(v) ? (since(foxIn) < FOX_TANTRUM ? anim('mad', foxIn) : '') : '<div class="fox gloat"></div>';
+  if (over() && !show) return since(foxIn) < 0 ? '' : foxPaid(v) ? (since(foxIn) < FOX_TANTRUM ? anim('mad', foxIn) : '') : '<div class="fox gloat"></div>';
   return foxAt && since(foxAt) < FOX_VISIT && !show ? anim('visit', foxAt) : '';
 }
 /** A koi circles the pond. Re-renders resume its swim where it was (from the clock), so it never jumps. */
@@ -295,7 +302,7 @@ function plotHtml(plot: number) {
   const p = v.plots[plot];
   if (p.kind === 'locked') return `<div class="field locked" data-plot="${plot}"><span class="lock"></span><span class="tag">clear ${landCost(v)}</span></div>`;
   if (p.kind === 'empty') return `<div class="field empty" data-plot="${plot}"><span class="tag">+ build ${fieldCost(v)}</span></div>`;
-  const here = seasonOver(v) && !show ? [] : v.animals.filter((a) => assign[a.id] === plot); // in winter they're all at the barn
+  const here = over() && !show ? [] : v.animals.filter((a) => assign[a.id] === plot); // in winter they're all at the barn
   // three rows of crops; after a day, a row shows the damage: chewed if someone ate, flattened if someone stomped
   const day = report?.find((f) => f.plot === plot);
   const tastes = day?.workers.map((w) => v.animals[w.id].tastes[p.crop]) ?? [];
@@ -333,7 +340,7 @@ if (snow && !snow.childElementCount) snow.innerHTML = Array.from({ length: 70 },
 }).join('');
 
 function render() {
-  const done = seasonOver(v);
+  const done = over();
   document.body.toggleAttribute('data-snowday', !show && !done && v.event?.kind === 'snow');
   const photo = done && !show; // the fox has come: everyone gathers by the barn
   const barn = photo ? v.animals.map(endChip).join('') : v.animals.filter((a) => assign[a.id] == null).map(chip).join('')
@@ -362,6 +369,7 @@ function render() {
     ? paper ? '' : since(endAt) < TRUCK_DRIVE ? `<div class="report"><b>Day ${SEASON_DAYS}!</b> The truck takes all ${worth(v)} crops to town. Beep beep!</div>` : `<div class="report">${foxPaid(v)
         ? `<b>The truck brings back ${worth(v)} coins. The fox counts ${v.foxPrice} and stamps his foot.</b> "I'll get you next season!" The farm is saved, with ${worth(v) - v.foxPrice} to spare!`
         : `<b>The fox rubs his hands and takes the keys.</b> The truck brought back ${worth(v)} of the ${v.foxPrice} coins he wanted.`}${best != null ? ` Your best today: ${best >= 0 ? `${best} to spare` : 'not saved yet'}.` : ''}</div>`
+    : lastChance ? `<button class="big" data-act="send">Send the truck: ${worth(v)}/${v.foxPrice}</button>`
     : `<button class="big" data-act="end">End day ${v.day}</button>`;
   const actions = `<div class="end-actions">${daily ? '<button class="big" data-act="share">Share</button>' : ''}
        ${foxPaid(v) && !daily ? '<button class="big" data-act="next">Next season</button>' : ''}
@@ -471,6 +479,19 @@ function startNight() {
   show.timers.push(window.setTimeout(finishDay, PHASE_MS[4]));
 }
 
+/** Day 15's ending: the truck takes the basket to town, the fox counts, then the newspaper. */
+function sendTruck() {
+  lastChance = false;
+  if (daily) recordDaily();
+  bubble = 'The fox steps out of his car, briefcase in hand...';
+  endAt = performance.now(); // before drawing: the truck, then the fox, play from this moment
+  save(); render();
+  const fox: [Sound, number?][] = foxPaid(v) ? [['win', 0.2], ['stomp', 0.1], ['stomp', 0.2], ['fox']] : [['lose', 0.2], ['fox_laugh']];
+  playInOrder([['horn', 0.1], ['truck_go', 0.2], ['coins', 0.3], ...fox]);
+  window.setTimeout(render, TRUCK_DRIVE * 1000 + 50); // the truck has gone: in comes the fox
+  window.setTimeout(() => { render(); play('newspaper'); }, (TRUCK_DRIVE + (foxPaid(v) ? FOX_TANTRUM : 3)) * 1000 + 50); // truck, fox, then the newspaper
+}
+
 function finishDay() {
   if (!show) return;
   show.timers.forEach(clearTimeout);
@@ -480,19 +501,18 @@ function finishDay() {
   const left = SEASON_DAYS - v.day + 1, need = v.foxPrice - worth(v);
   morning = true;
   // the morning says it with pictures: emotes over the workers, the day's gain floating up at the basket; words only for the fox
-  bubble = seasonOver(v) ? 'The fox steps out of his car, briefcase in hand...'
-    : left <= 4 ? `<b>${left} day${left === 1 ? '' : 's'} until the fox comes</b>${need > 0 ? `, ${need} crops short.` : '. You have enough!'}` : '';
-  if (seasonOver(v) && daily) recordDaily();
-  if (seasonOver(v)) endAt = performance.now(); // before drawing: the truck, then the fox, play from this moment
+  bubble = left <= 4 ? `<b>${left} day${left === 1 ? '' : 's'} until the fox comes</b>${need > 0 ? `, ${need} crops short.` : '. You have enough!'}` : '';
+  if (seasonOver(v)) {
+    lastChance = !foxPaid(v) && worth(v) + rescueValue(v) >= v.foxPrice;
+    if (!lastChance) return sendTruck();
+    bubble = lastChanceText();
+    save(); render(); play('event');
+    return;
+  }
   render();
   const gain = dayTotal(report ?? []);
-  if (gain && !seasonOver(v)) document.querySelector('#hud .pill.right')?.insertAdjacentHTML('beforeend', `<span class="gain">+${gain}</span>`);
-  if (seasonOver(v)) {
-    const fox: [Sound, number?][] = foxPaid(v) ? [['win', 0.2], ['stomp', 0.1], ['stomp', 0.2], ['fox']] : [['lose', 0.2], ['fox_laugh']];
-    playInOrder([['horn', 0.1], ['truck_go', 0.2], ['coins', 0.3], ...fox]);
-    window.setTimeout(render, TRUCK_DRIVE * 1000 + 50); // the truck has gone: in comes the fox
-    window.setTimeout(() => { render(); play('newspaper'); }, (TRUCK_DRIVE + (foxPaid(v) ? FOX_TANTRUM : 3)) * 1000 + 50); // truck, fox, then the newspaper
-  } else {
+  if (gain) document.querySelector('#hud .pill.right')?.insertAdjacentHTML('beforeend', `<span class="gain">+${gain}</span>`);
+  {
     if (v.event) play('event', { delay: 0.3 });
     if (foxVisits()) {
       foxAt = performance.now();
@@ -647,7 +667,11 @@ document.addEventListener('click', (e) => {
     bubble = `<b>Season ${v.season}.</b> The fox will be back on day ${SEASON_DAYS}, and this time he wants <b>${v.foxPrice}</b>.`;
     save(); return render();
   }
-  if (seasonOver(v)) return;
+  if (over()) return;
+  if (lastChance) { // only selling fields, or sending the truck
+    if (act === 'send') return sendTruck();
+    if (!(act === 'sell' || act === 'cancel' || (target != null && v.plots[target].kind === 'field'))) return;
+  }
   morning = false;
   if (act === 'end') {
     play('tap');

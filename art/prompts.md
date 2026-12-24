@@ -187,7 +187,41 @@ and grandpa hug and laugh, and the pig, cow, horse and sheep jump and cheer.
 DO NOT: no text, no letters, no anti-aliasing or blur.
 ```
 
-### Ending: lost
+### Ending: lost (v2: everyone leaves the same way)
+
+v1 (below) said only "walk away down the path": Gemini turned grandpa toward the sunset road but grandma and the
+animals back toward the barn, so half of them seemed to be arriving. v2 fixes one direction for everyone.
+
+```
+Create one pixel-art COMIC PANEL, 4:3 landscape, for the sad but gentle
+ending of a cozy farming game. Use the attached character sheets and the
+attached first version of this picture exactly: the same grandma, grandpa,
+fox, pig, cow, horse and sheep, the same red barn, path, pond and dusk
+sky, the same chunky pixel-art style, dark brown outlines (#3B2F22) and
+soft, faded colours. No text, no speech bubbles.
+
+Keep the scene of the attached picture, but fix the direction everyone
+is walking: they are all LEAVING the farm.
+- The fox stays where he is: leaning against the red barn on the LEFT,
+  smugly jingling the ring of keys, briefcase at his feet.
+- Grandma, grandpa and all four animals walk AWAY from the barn, to the
+  RIGHT, down the dirt path towards the sunset on the horizon. We see them
+  from behind and the side: every one of them faces right, towards the
+  sunset, and none of them faces the barn.
+- Grandpa leads, PULLING the small wooden cart of belongings behind him
+  by its handle (the cart is on his left, behind him, rolling after him).
+  Grandma walks beside him, holding his hand, her basket on her other arm.
+- The pig, cow, horse and sheep follow BEHIND the couple in a little line,
+  heads down, loyal.
+- Grandma looks back over her shoulder at the farm one last time, sad but
+  brave.
+Sad, but warm and hopeful, not dark.
+
+DO NOT: no text, no letters, nobody walking towards the barn or the
+viewer, no anti-aliasing or blur.
+```
+
+### Ending: lost (v1)
 
 ```
 Create one square pixel-art COMIC PANEL for the sad but gentle ending of a

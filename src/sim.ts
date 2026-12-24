@@ -201,6 +201,14 @@ function rollEvent(v: Village): DayEvent | null {
 export const sellValue = (v: Village) =>
   Math.round(ECONOMY.fieldBase * ECONOMY.fieldGrowth ** Math.max(0, v.built - 1) * (v.event?.kind === 'market' ? MARKET_SELL_RATE : SELL_RATE));
 
+/** What selling every field but one would bring in right now: the last-chance rescue when the fox is about to come up short. */
+export function rescueValue(v: Village): number {
+  const w = structuredClone(v);
+  let total = 0;
+  for (let i = 0; i < w.plots.length; i++) total += sellField(w, i); // stops by itself at the last field
+  return total;
+}
+
 /** Sells a field back to cleared land; returns the coins gained, 0 if not possible. The last field can't be sold. */
 export function sellField(v: Village, plot: number): number {
   if (v.plots[plot]?.kind !== 'field' || v.plots.filter((p) => p.kind === 'field').length < 2) return 0;
