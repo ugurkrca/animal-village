@@ -188,11 +188,11 @@
     @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-1.5deg); } }
 
     /* morning event card: a little notice pinned under the top bar */
-    .event { position: relative; z-index: 7; margin: 6px 0 -14px; padding: 5px 10px; font-size: 13px; line-height: 1.3; border: 2px solid #3b2f22; border-radius: 8px; background: #fff3c4;
-      box-shadow: 0 2px 0 #3b2f22; animation: drop .5s cubic-bezier(.3, 1.6, .5, 1) both; }
-    .ev-rain { background: #d6ecff; } .ev-heat { background: #ffd9b8; } .ev-market { background: #e4f5c8; }
-    .ev-festival { background: #ffe1f0; } .ev-grumpy { background: #ece4f5; }
-    .event::before { content: ''; position: absolute; bottom: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom-color: #3b2f22; }
+    /* today's event: a little icon in the sky with a 2-3 word tag; tap it for the whole story */
+    .sky-event { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none;
+      cursor: pointer; pointer-events: auto; /* the sky strip ignores taps, this one doesn't */ animation: emote-pop .45s cubic-bezier(.3, 1.6, .5, 1) backwards .3s; }
+    .sky-event .ev-icon { width: 48px; height: 48px; background: url(sprites/events.png) 0 0 / 240px 48px; image-rendering: pixelated; }
+    .sky-event .ev-tag { font: bold 12px/1.2 ui-monospace, Menlo, monospace; color: #3b2f22; background: #fff9eb; border: 2px solid #3b2f22; border-radius: 6px; padding: 1px 5px; }
     @keyframes drop { from { opacity: 0; transform: translateY(-14px) rotate(-2deg); } to { opacity: 1; transform: none; } }
     /* morning lines over the animals: wrap to a few short lines */
     .field:has(.say, .emotes) > .tag { opacity: 0; transition: opacity .2s; } /* a talking animal's bubble (or emote) gets the space */
@@ -228,7 +228,7 @@
     body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: #f4f8fc; opacity: 0; transition: opacity 3s; }
     body[data-winter]::before { opacity: .62; }
     body[data-winter] #sky { background: rgba(200, 220, 245, .25); }
-    @media (prefers-reduced-motion: reduce) { #snow i { animation: none; top: calc(var(--s) * 20); } .empty-barn, .field.rain::before, .event { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { #snow i { animation: none; top: calc(var(--s) * 20); } .empty-barn, .field.rain::before { animation: none; } }
     .pop { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-weight: bold; font-size: 15px; color: #2d6b2d;
       background: #fff9ebee; padding: 2px 8px; border-radius: 6px; opacity: 0; animation: pop .7s ease-out forwards; white-space: nowrap; }
     .pop i { color: #a33; font-style: normal; }
@@ -307,7 +307,7 @@
 </head>
 <body>
   <div id="sky" aria-hidden="true"></div>
-  <div id="heavens" aria-hidden="true"><span id="sun" class="face"></span><span id="moon" class="face"></span><div id="hud"></div></div>
+  <div id="heavens"><span id="sun" class="face" aria-hidden="true"></span><span id="moon" class="face" aria-hidden="true"></span><div id="hud"></div></div>
   <div id="snow" aria-hidden="true"></div>
   <div id="app"></div>
   <script type="module" src="/src/main.ts"></script>

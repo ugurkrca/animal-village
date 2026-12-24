@@ -163,6 +163,8 @@ def main():
     save(reduce_palette(redraw_outline(to_art_pixels(SRC / 'koi.png', 8, 2, 32), min_size=12), 32), OUT / 'koi.png')
     # emotes over animals' heads: row 1 love, happy note, angry; row 2 unknown, friend, rival (bubble and tail drawn in)
     save(reduce_palette(to_art_pixels(SRC / 'emotes.png', 3, 2, 32), 24), OUT / 'emotes.png')
+    # the morning event's sky icon: rain, heat, market, festival, snow. Strict key: the drops and snowflake are pale blue
+    save(reduce_palette(to_art_pixels(SRC / 'events.png', 5, 1, 48, strict=True), 32), OUT / 'events.png')
     save(farm_map(SRC / 'farm-map.png'), OUT / 'terrain' / 'farm.png')
     for name, tile in crop_stages(SRC / 'crops-stages.png').items():
         save(tile, OUT / 'crops' / f'{name}.png')

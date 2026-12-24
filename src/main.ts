@@ -89,7 +89,19 @@ const line = (a: Animal, crop: Crop, n: number) => {
 };
 const say = (a: Animal, crop: Crop, n: number) => `${a.name}: "${line(a, crop, n)}"`;
 
-/** The morning announcement for today's event. */
+const EVENT_ICON: Record<DayEvent['kind'], number> = { rain: 0, heat: 1, market: 2, festival: 3, snow: 4 }; // column in sprites/events.png
+/** Today's event as a sky icon with a short tag. */
+function eventTag(e: DayEvent) {
+  switch (e.kind) {
+    case 'rain': return `${CROP_NAME[e.crop][0].toUpperCase()}${CROP_NAME[e.crop].slice(1)} ×2`;
+    case 'heat': return 'Snackers ×2';
+    case 'market': return 'Fields sell high';
+    case 'festival': return 'Friends ×2';
+    case 'snow': return 'No snacking';
+  }
+}
+
+/** The whole story of today's event (tap the sky icon). */
 function eventText(e: DayEvent) {
   switch (e.kind) {
     case 'rain': return `<b>Rain today!</b> The ${FIELD_NAME[e.crop]} grows double.`;
@@ -340,7 +352,8 @@ function render() {
     : `<div class="menu">${CROPS.map((c) =>
     `<button data-build="${c}" ${v.coins < cost ? 'disabled' : ''}>${FIELD_NAME[c]} (${cost})</button>`).join('')}
     <button data-act="cancel">Cancel</button></div>`;
-  const event = v.event && !done && !show ? `<div class="event ev-${v.event.kind}">${eventText(v.event)}</div>` : ''; // the sun says it
+  const event = v.event && !done && !show
+    ? `<button class="sky-event" data-act="event" aria-label="${eventText(v.event).replace(/<[^>]+>/g, '')}"><span class="ev-icon" style="background-position:-${EVENT_ICON[v.event.kind] * 48}px 0"></span><span class="ev-tag">${eventTag(v.event)}</span></button>` : '';
   const best = daily ? bestDaily()[daily] : undefined;
   const paper = done && !show && since(endAt) > TRUCK_DRIVE + (foxPaid(v) ? FOX_TANTRUM : 3); // the fox has his moment, then the paper comes out
   const end = show
@@ -357,8 +370,8 @@ function render() {
   const crops = show && show.phase < 4 ? `<span class="count">${show.before}</span>` : `${v.coins}`; // counts up at harvest, stays up at night
   // the numbers live in the sky strip, around the sun
   document.getElementById('hud')!.innerHTML = `<span class="pill">Day ${shownDay}/${SEASON_DAYS}</span>
-    <span class="pill right"><span class="basket"></span>${crops}<small>/${v.foxPrice}</small>${daily ? '<small> ★</small>' : ''}<br><small>for the fox</small></span>`;
-  document.getElementById('app')!.innerHTML = `${event}
+    <span class="pill right"><span class="basket"></span>${crops}<small>/${v.foxPrice}</small>${daily ? '<small> ★</small>' : ''}<br><small>for the fox</small></span>${event}`;
+  document.getElementById('app')!.innerHTML = `
     <div class="farm"><div class="fence"></div>
       <div class="fields">${v.plots.map((_, i) => plotHtml(i)).join('')}</div>
       <div class="barn" data-barn><button class="barn-art" data-act="hire" aria-label="Hire a farmer for ${hireCost(v)} crops">${done ? '' : `<span class="sign">${v.animals.length >= MAX_FARMERS ? 'Full' : `+ Hire ${hireCost(v)}`}</span>`}</button><div class="crew">${barn}</div></div>
@@ -604,6 +617,7 @@ document.addEventListener('click', (e) => {
   if (act === 'sound') { setMuted(!muted); if (!muted) play('tap'); render(); return; }
   if (act === 'music') { setMusicOff(!musicOff); render(); return; }
   if (act === 'story') { introPage = 0; turnPage(); return; }
+  if (act === 'event' && v.event) { play('tap'); bubble = eventText(v.event); return render(); }
   // tap twice to leave mid-season (pop-up confirms are blocked in some hosts, and clumsy on phones)
   const leave = () => {
     if (seasonOver(v) || el.closest('[data-armed]')) return true;
