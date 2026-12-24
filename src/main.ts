@@ -1,8 +1,9 @@
 // Squares-and-text prototype: tap an animal, then a field. Tap cleared land to build, overgrown land to clear it.
 import { ARRIVAL_LINE, FRIEND_LINE, LINES, RIVAL_LINE } from './lines';
+import { duckMusic, musicOff, muted, play, playInOrder, setMusicOff, setMuted, stopScene, unlock, type Sound } from './sfx';
 import {
-  CROPS, SEASON_DAYS, WINTER_STORE, awayBonus, build, canPlace, clearLand, dailySeed, dayTotal, endDay, fieldCost, landCost,
-  makeVillage, rng, seasonOver, sellField, sellValue, survivesWinter, type DayEvent,
+  CROPS, FOX, MAX_FARMERS, SEASON_DAYS, awayBonus, foxPaid, nextSeason, nextFoxPrice, worth, buyUpgrade, level, upgradeCost, UPGRADE_MAX, type Upgrade, build, canPlace, hire, hireCost, clearLand, dailySeed, dayTotal, endDay, fieldCost, landCost,
+  makeVillage, rng, seasonOver, sellField, sellValue, type DayEvent,
   type Animal, type Assignment, type Crop, type FieldResult, type Taste, type Village,
 } from './sim';
 
@@ -19,9 +20,9 @@ let v: Village, assign: Assignment, known: Set<string>, daily: string | undefine
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
 
 // The day plays out in phases before the report: sprouts, work, snacks and stomps, harvest. Tap to skip.
-const PHASE_MS = [1200, 1600, 2400, 2000, 2200]; // ~8.5 s: end-of-turn shows feel good short
+const PHASE_MS = [700, 900, 1800, 0, 1600]; // sunrise, work, snacks, (harvest waits on the basket), night // ~8.5 s: end-of-turn shows feel good short
 const SKY = ['dawn', 'day', 'day', 'dusk', 'night']; // the sky over each phase (see #sky in index.html)
-let show: { phase: number; before: number; timers: number[] } | null = null;
+let show: { phase: number; before: number; timers: number[]; fields: FieldResult[]; left: Set<number>; gained: number } | null = null;
 let selected: number | null = null, menu: number | null = null, bubble = '', report: FieldResult[] | null = null;
 let morning = false; // the animals talk about yesterday until you start the new day
 
@@ -45,7 +46,7 @@ function start(seed: number, dailyDate?: string) {
   v = makeVillage(seed);
   daily = dailyDate;
   assign = {}; known = new Set(); selected = menu = null; report = null;
-  const goal = `Store <b>${WINTER_STORE}</b> harvest in ${SEASON_DAYS} days, or the village has a hard winter. Build fields to bring in more farmers, but save enough!`;
+  const goal = `The fox wants <b>${v.foxPrice}</b> crops by day ${SEASON_DAYS}, when the truck takes the basket to town, or he takes the farm. Crops also pay for farmers and fields, so save enough!`;
   bubble = daily ? `<b>Today's village.</b> Everyone gets these same animals today. ${goal}` : goal;
   history.replaceState(null, '', `?seed=${seed}`);
   save();
@@ -58,6 +59,9 @@ function load() {
     const s: Save = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
     if (s && (!urlSeed || s.v.seed === urlSeed)) {
       ({ v, assign, daily } = s);
+      const old = v as unknown as { harvest?: number; basket?: Record<Crop, number> };
+      if (v.coins == null) Object.assign(v, { coins: old.harvest ?? 0, season: 1, foxPrice: FOX.base }); // from before the fox
+      if (old.basket) { v.coins += Object.values(old.basket).reduce((a, b) => a + b, 0); delete old.basket; } // from the daily-truck days: crops are the money now
       known = new Set(s.known);
       bubble = `Welcome back. Day ${v.day}.`;
       // once per calendar day, steady workers bring in a day's harvest; never in a daily village (fair scores)
@@ -65,8 +69,8 @@ function load() {
       if ((away || (s.lastVisit && s.lastVisit < today())) && !daily && !seasonOver(v)) {
         const gift = awayBonus(v, assign);
         if (gift > 0) {
-          v.harvest += gift;
-          bubble = `<b>While you were away</b>, your steady workers brought in <b>+${gift}</b>.`;
+          v.coins += gift;
+          bubble = `<b>While you were away</b>, your steady workers brought in <b>+${gift}</b> crops.`;
         }
       }
       save();
@@ -89,7 +93,7 @@ function eventText(e: DayEvent) {
   switch (e.kind) {
     case 'rain': return `<b>Rain today!</b> The ${FIELD_NAME[e.crop]} grows double.`;
     case 'heat': return '<b>Hot day!</b> Snackers eat twice as much today.';
-    case 'market': return `<b>Market day!</b> Fields sell for ${sellValue(v)} today instead of the usual less.`;
+    case 'market': return `<b>Market day!</b> A field sold back today fetches more.`;
     case 'festival': return '<b>Harvest festival!</b> Friends working side by side do even better today.';
     case 'grumpy': return `<b>${v.animals[e.animal].name} woke up grumpy</b> and won't work today.`;
     case 'snow': return '<b>Snow day!</b> Everything grows less, but it is too cold to snack: nobody eats today.';
@@ -102,6 +106,7 @@ function place(id: number, plot: number | null) {
   const a = v.animals[id];
   if (plot === null) {
     assign[id] = null;
+    play('drop');
     bubble = `${a.name} goes back to the barn.`;
     return;
   }
@@ -110,6 +115,7 @@ function place(id: number, plot: number | null) {
   if (v.event?.kind === 'grumpy' && v.event.animal === id) { bubble = `${a.name}: "Not today. Leave me alone."`; return; }
   if (!canPlace(v, assign, id, plot)) { bubble = 'Only two animals fit on a field.'; return; }
   assign[id] = plot;
+  play('drop');
   // the clue comes before the mistake, but only from some animals on some crops
   bubble = a.hints[crop] ? say(a, crop, v.day) : `${a.name} heads to the ${CROP_NAME[crop]} without a word.`;
 }
@@ -118,11 +124,13 @@ function tapPlot(plot: number) {
   const p = v.plots[plot];
   if (selected !== null) return place(selected, plot);
   menu = null;
-  if (p.kind === 'empty') { menu = plot; bubble = `Build here for ${fieldCost(v)} harvest. Each new field draws in a new animal.`; }
+  if (p.kind === 'empty') { menu = plot; bubble = `Build here for ${fieldCost(v)} crops. More crops, more chances to give each farmer one they like.`; }
   else if (p.kind === 'field') { menu = plot; bubble = `Sell the ${FIELD_NAME[p.crop]}? You get back <b>${sellValue(v)}</b>, less than it cost. Its farmers stay in the village.`; }
   else if (p.kind === 'locked') {
     const cost = landCost(v);
-    bubble = clearLand(v, plot) ? 'Land cleared. Tap it to build a field.' : `Clearing this land costs ${cost} harvest.`;
+    const ok = clearLand(v, plot);
+    if (ok) play('clear');
+    bubble = ok ? 'Land cleared. Tap it to build a field.' : `Clearing this land costs ${cost} crops.`;
   }
 }
 
@@ -132,15 +140,33 @@ function sellHere() {
   const gain = sellField(v, plot);
   menu = null;
   if (!gain || p.kind !== 'field') { bubble = 'You need to keep at least one field.'; return; }
+  play('coins');
   for (const a of v.animals) if (assign[a.id] === plot) assign[a.id] = null;
   bubble = `Sold the ${FIELD_NAME[p.crop]} for <b>${gain}</b>. Its farmers head back to the barn.`;
 }
 
 function buildHere(crop: Crop) {
   if (menu === null) return;
-  const a = build(v, menu, crop);
-  bubble = a ? fill(ARRIVAL_LINE, { name: a.name, species: a.species, crop: CROP_NAME[crop] }) : `Not enough harvest (${fieldCost(v)} needed).`;
+  const ok = build(v, menu, crop);
+  if (ok) play('build');
+  bubble = ok ? `The ${FIELD_NAME[crop]} is ready. Hire farmers at the barn.` : `Not enough crops (${fieldCost(v)} needed).`;
   menu = null;
+}
+
+const HIRE_MENU = -1, SHED_MENU = -3; // `menu` holds a plot index, or one of these
+const UPGRADE_NAME: Record<Upgrade, [string, string]> = {
+  tools: ['Sharp tools', 'fields grow 12% more'],
+  crates: ['Bigger crates', 'farmers grow 20% more of a crop they love'],
+  fence: ['Snack fence', 'animals eat and stomp 25% less'],
+};
+
+/** The barn is where farmers are hired: an unknown animal each time. */
+function hireHere() {
+  if (v.animals.length >= MAX_FARMERS) { bubble = 'The barn is full. No more room for farmers.'; return; }
+  const cost = hireCost(v), a = hire(v);
+  if (!a) { bubble = `Hiring a farmer costs ${cost} crops.`; return; }
+  play('coins');
+  bubble = fill(ARRIVAL_LINE, { name: a.name, species: a.species });
 }
 
 const notes = (a: Animal) =>
@@ -161,13 +187,77 @@ function chip(a: Animal) {
     ${say}${sprite(a, row)}<span class="name">${a.name}</span></button>`;
 }
 
-/** The winter group photo: hats, scarves and happy hops if the village made it; shivering under snow if not. */
-function winterChip(a: Animal) {
-  const ready = survivesWinter(v), delay = `animation-delay:-${(a.id * 0.13).toFixed(2)}s`;
-  const look = ready
-    ? `<span class="sprite winter" data-row="5" style="background-image:url(sprites/${a.species}-winter.png);--row:1;${delay}"></span>`
-    : `<span class="sprite" data-row="0" style="background-image:url(sprites/${a.species}.png);--row:0"></span>`;
-  return `<span class="chip ${ready ? '' : 'cold'}">${look}<span class="name">${a.name}</span></span>`;
+/** How the old couple feel: cheering if the farm is saved, worried if you're behind the fox's pace, else rocking calmly. */
+function elderMood(): 'calm' | 'worried' | 'cheer' {
+  if (seasonOver(v)) return foxPaid(v) ? 'cheer' : 'worried';
+  const pace = v.foxPrice * (v.day - 1) / SEASON_DAYS * 0.85; // a little slack: the first days are slow
+  return v.day > 3 && worth(v) < pace ? 'worried' : 'calm';
+}
+const ELDER_LINES: Record<'grandma' | 'grandpa', Record<'calm' | 'worried' | 'cheer', string[]>> = {
+  grandma: {
+    calm: ['Oh, look at them go. Aren\'t they darlings?', 'I\'ll bake something for the hard workers tonight.', 'Wear a hat out there, dear, the sun is strong.'],
+    worried: ['Oh dear... will it be enough for that fox?', 'I can\'t bear to think of leaving this place.', 'Maybe we shouldn\'t spend so much, dear.'],
+    cheer: ['We get to stay! Oh, you wonderful animals!', 'Pie for everyone! Pie!'],
+  },
+  grandpa: {
+    calm: ['Back in my day, we grew corn as tall as the barn.', 'Hmph. Not bad. Not bad at all.', 'That pig works harder than I ever did.'],
+    worried: ['That fox... I should have read the small print.', 'Hmm. We need more in the basket, and fast.', 'Fifty years on this farm. Fifty years.'],
+    cheer: ['Ha! Go on, run back to the city, you fox!', 'Best farmhands in the whole valley!'],
+  },
+};
+let talking: 'grandma' | 'grandpa' | null = null, talkTimer = 0;
+
+// Moments that play out over a few seconds survive re-renders by starting their CSS animation "already elapsed"
+let foxAt = 0, endAt = 0;
+const since = (t: number) => (performance.now() - t) / 1000;
+const TRUCK_DRIVE = 2.6, FOX_VISIT = 8, FOX_TANTRUM = 5;
+/** Some mornings the fox strolls in to gloat over "his" farm, then leaves. */
+const foxVisits = () => !daily && v.day >= 4 && v.day <= SEASON_DAYS - 2 && rng(v.seed * 17 + v.season * 101 + v.day * 31)() < 0.2;
+const FOX_LINES = ['Nice little farm. Shame if it were... mine.', 'Tick tock, old-timers. Tick tock.', "I'll take the orchard. And the barn. And the pond.", 'Counting the days. Are you counting crops?'];
+
+/** The truck waits all season and drives the whole basket to town on the last day, before the fox counts. */
+function truck() {
+  const done = seasonOver(v) && !show;
+  if (done && since(endAt) >= TRUCK_DRIVE) return '';
+  return `<button class="truck ${done ? 'leaving' : ''}" data-act="truck" aria-label="The market truck" ${done ? `style="animation-delay:-${since(endAt).toFixed(2)}s"` : ''}>
+    ${done ? '' : `<span class="sign">Day ${SEASON_DAYS}</span>`}<span class="body ${done ? 'loaded' : ''}"></span></button>`;
+}
+
+function fox() {
+  const anim = (kind: string, t: number) => `<div class="fox ${kind}" style="animation-delay:0s,-${since(t).toFixed(2)}s,-${since(t).toFixed(2)}s"></div>`;
+  const foxIn = endAt + TRUCK_DRIVE * 1000; // he steps in once the truck has gone
+  if (seasonOver(v) && !show) return since(foxIn) < 0 ? '' : foxPaid(v) ? (since(foxIn) < FOX_TANTRUM ? anim('mad', foxIn) : '') : '<div class="fox gloat"></div>';
+  return foxAt && since(foxAt) < FOX_VISIT && !show ? anim('visit', foxAt) : '';
+}
+function elders() {
+  const mood = elderMood();
+  const row = (who: 'grandma' | 'grandpa') => talking === who ? 1 : mood === 'cheer' ? 4 : mood === 'worried' ? 3 : 2;
+  return `<div class="elders">${(['grandma', 'grandpa'] as const).map((who) =>
+    `<button class="elder" data-elder="${who}" aria-label="${who}"><span data-row="${row(who)}" style="background-image:url(sprites/${who}.png);--row:${row(who)};animation-delay:-${who === 'grandpa' ? 0.7 : 0}s"></span></button>`).join('')}</div>`;
+}
+
+/** The end of the season as the front page of the local paper (after the fox has had his moment). */
+function newspaper(actions: string) {
+  const won = foxPaid(v), made = v.made ?? [];
+  const best = made.reduce((b, n, id) => ((n ?? 0) > (made[b] ?? 0) ? id : b), 0), star = v.animals[best];
+  return `<div class="paper-wrap"><article class="paper">
+    <header><small>Season ${v.season} · Day ${SEASON_DAYS} · Price: 1 coin</small><h1>The Valley Gazette</h1></header>
+    <h2>${won ? 'LOCAL FARM SAVED!' : 'FOX BUYS OLD FARM'}</h2>
+    <p class="deck">${won ? 'Fox storms off in a huff: "I\'ll get you next season!"' : 'Grandma and Grandpa leave the valley, and their animals go with them.'}</p>
+    <img src="story/${won ? 'win' : 'lose'}.jpg" alt="${won ? 'The fox stomps off while the couple and the animals celebrate' : 'The couple walk away down the path, followed by their animals, while the fox holds the keys'}">
+    <div class="cols">
+      <p><b>Farmhand of the season:</b> ${made[best] ? `${star.name} the ${star.species}, with ${made[best]} crops grown.` : 'nobody lifted a hoof.'}</p>
+      <p><b>Market report:</b> the old truck carried ${worth(v)} crops to town.</p>
+      <p>${won ? `<b>The fox's next demand:</b> ${nextFoxPrice(v)} coins. "And not a coin less!"` : `<b>The tally:</b> ${worth(v)} of the ${v.foxPrice} coins needed.`}</p>
+    </div>
+    ${actions}
+  </article></div>`;
+}
+
+/** The last-day group photo by the barn: happy hops if the fox was paid, standing sadly if not. */
+function endChip(a: Animal) {
+  const row = foxPaid(v) ? ROW.happy : ROW.idle, delay = `animation-delay:-${(a.id * 0.13).toFixed(2)}s`;
+  return `<span class="chip"><span class="sprite" data-row="${row}" style="background-image:url(sprites/${a.species}.png);--row:${row};${delay}"></span><span class="name">${a.name}</span></span>`;
 }
 
 /** The order a field reveals in during the show (built fields left to right, top to bottom). */
@@ -186,11 +276,10 @@ function plotHtml(plot: number) {
   const rows = phase === 0 ? Array(4).fill(row('sprout'))
     : phase === 1 ? [row('growing'), row('growing'), row('growing'), row('sprout')]
     : [row('mature'), tastes.includes('likes') ? row('eaten') : row('mature'), row('mature'), tastes.includes('dislikes') ? row('trampled') : row('growing')];
-  const pop = show?.phase === 3 && day?.workers.length
-    ? `<span class="pop" style="animation-delay:${fieldOrder(plot) * 0.25}s">+${day.produced}${day.eaten ? ` <i>-${day.eaten}</i>` : ''}</span>` : '';
+  const ripe = show?.phase === 3 && show.left.has(plot) ? 'ripe' : '';
   const rain = !show && v.event?.kind === 'rain' && v.event.crop === p.crop ? 'rain' : '';
-  return `<div class="field ${selected !== null ? 'target' : ''} ${rain}" data-plot="${plot}" style="--r1:${rows[0]};--r2:${rows[1]};--r3:${rows[2]};--r4:${rows[3]}">
-    <span class="tag">${FIELD_NAME[p.crop]}</span>${pop}<div class="crew">${here.map(chip).join('')}</div></div>`;
+  return `<div class="field ${selected !== null ? 'target' : ''} ${rain} ${ripe}" data-plot="${plot}" style="--r1:${rows[0]};--r2:${rows[1]};--r3:${rows[2]};--r4:${rows[3]}">
+    <span class="tag">${FIELD_NAME[p.crop]}</span><div class="crew">${here.map(chip).join('')}</div></div>`;
 }
 
 /** What the barn says when everyone is out working: a different line each day. */
@@ -217,55 +306,56 @@ if (snow && !snow.childElementCount) snow.innerHTML = Array.from({ length: 70 },
 
 function render() {
   const done = seasonOver(v);
-  // snow starts falling on the last night and stays for the winter screen
-  document.body.toggleAttribute('data-winter', done && (!show || show.phase >= 4));
   document.body.toggleAttribute('data-snowday', !show && !done && v.event?.kind === 'snow');
-  const photo = done && !show; // winter: everyone gathers by the barn
-  const barn = photo ? v.animals.map(winterChip).join('') : v.animals.filter((a) => assign[a.id] == null).map(chip).join('')
+  const photo = done && !show; // the fox has come: everyone gathers by the barn
+  const barn = photo ? v.animals.map(endChip).join('') : v.animals.filter((a) => assign[a.id] == null).map(chip).join('')
     || `<small class="empty-barn">${EMPTY_BARN[v.day % EMPTY_BARN.length]}</small>`;
   const cost = fieldCost(v);
   const buildMenu = menu === null ? ''
+    : menu === HIRE_MENU
+    ? `<div class="menu"><button data-act="hire-yes" ${v.coins < hireCost(v) ? 'disabled' : ''}>Hire for ${hireCost(v)}</button><button data-act="cancel">Not now</button></div>`
+    : menu === SHED_MENU
+    ? `<div class="menu">${(Object.keys(UPGRADE_NAME) as Upgrade[]).map((u) => level(v, u) >= UPGRADE_MAX
+      ? `<button disabled>${UPGRADE_NAME[u][0]}: max</button>`
+      : `<button data-upgrade="${u}" ${v.coins < upgradeCost(v, u) ? 'disabled' : ''}>${UPGRADE_NAME[u][0]} ${'★'.repeat(level(v, u))}${'☆'.repeat(UPGRADE_MAX - level(v, u))}: ${upgradeCost(v, u)}</button>`).join('')}
+      <button data-act="cancel">Not now</button></div>`
     : v.plots[menu].kind === 'field'
     ? `<div class="menu"><button data-act="sell">Sell for ${sellValue(v)}</button><button data-act="cancel">Keep it</button></div>`
     : `<div class="menu">${CROPS.map((c) =>
-    `<button data-build="${c}" ${v.harvest < cost ? 'disabled' : ''}>${FIELD_NAME[c]} (${cost})</button>`).join('')}
+    `<button data-build="${c}" ${v.coins < cost ? 'disabled' : ''}>${FIELD_NAME[c]} (${cost})</button>`).join('')}
     <button data-act="cancel">Cancel</button></div>`;
-  const event = v.event && !done && !show ? `<div class="event ev-${v.event.kind}">${eventText(v.event)}</div>` : '';
+  const event = v.event && !done && !show ? `<div class="event ev-${v.event.kind}">${eventText(v.event)}</div>` : ''; // the sun says it
   const best = daily ? bestDaily()[daily] : undefined;
-  const spare = v.harvest - WINTER_STORE;
+  const paper = done && !show && since(endAt) > TRUCK_DRIVE + (foxPaid(v) ? FOX_TANTRUM : 3); // the fox has his moment, then the paper comes out
   const end = show
-    ? `<button class="big skip" data-act="skip">Tap to skip</button>`
+    ? (show.phase === 3 && show.left.size ? '' : `<button class="big skip" data-act="skip">Tap to skip</button>`)
     : done
-    ? `<div class="report">${survivesWinter(v)
-        ? `<b>Winter is here, and your village is ready!</b> ${v.harvest} stored, ${spare} to spare.`
-        : `<b>A hard winter.</b> You stored ${v.harvest} of the ${WINTER_STORE} needed.`}${best != null ? ` Your best today: ${best >= 0 ? `${best} to spare` : 'not yet survived'}.` : ''}</div>
-       ${daily ? '<button class="big" data-act="share">Share your result</button>' : ''}
-       <button class="big" data-act="same">Same village again</button><button class="big" data-act="new">New village</button>`
+    ? paper ? '' : since(endAt) < TRUCK_DRIVE ? `<div class="report"><b>Day ${SEASON_DAYS}!</b> The truck takes all ${worth(v)} crops to town. Beep beep!</div>` : `<div class="report">${foxPaid(v)
+        ? `<b>The truck brings back ${worth(v)} coins. The fox counts ${v.foxPrice} and stamps his foot.</b> "I'll get you next season!" The farm is saved, with ${worth(v) - v.foxPrice} to spare!`
+        : `<b>The fox rubs his hands and takes the keys.</b> The truck brought back ${worth(v)} of the ${v.foxPrice} coins he wanted.`}${best != null ? ` Your best today: ${best >= 0 ? `${best} to spare` : 'not saved yet'}.` : ''}</div>`
     : `<button class="big" data-act="end">End day ${v.day}</button>`;
+  const actions = `<div class="end-actions">${daily ? '<button class="big" data-act="share">Share</button>' : ''}
+       ${foxPaid(v) && !daily ? '<button class="big" data-act="next">Next season</button>' : ''}
+       <button class="big" data-act="same">Same village</button><button class="big" data-act="new">New village</button></div>`;
   const shownDay = Math.min(show || done ? v.day - 1 : v.day, SEASON_DAYS);
-  const harvest = show && show.phase < 4 ? `<span class="count">${show.before}</span>` : `${v.harvest}`; // counts up at harvest, stays up at night
-  document.getElementById('app')!.innerHTML = `
-    <div class="bar"><span>Day ${shownDay}/${SEASON_DAYS}</span><span><span class="basket"></span>${harvest}<small> / ${WINTER_STORE}</small></span><span>${daily ? '★ Daily' : `${v.animals.length} ${v.animals.length === 1 ? 'farmer' : 'farmers'}`}</span></div>${event}
+  const crops = show && show.phase < 4 ? `<span class="count">${show.before}</span>` : `${v.coins}`; // counts up at harvest, stays up at night
+  // the numbers live in the sky strip, around the sun
+  document.getElementById('hud')!.innerHTML = `<span class="pill">Day ${shownDay}/${SEASON_DAYS}</span>
+    <span class="pill right"><span class="basket"></span>${crops}<small>/${v.foxPrice}</small>${daily ? '<small> ★</small>' : ''}<br><small>for the fox</small></span>`;
+  document.getElementById('app')!.innerHTML = `${event}
     <div class="farm"><div class="fence"></div>
       <div class="fields">${v.plots.map((_, i) => plotHtml(i)).join('')}</div>
-      <div class="barn" data-barn><span class="barn-art"></span><div class="crew">${barn}</div></div></div>${buildMenu}
-    <div class="bubble">${bubble}</div>${end}
+      <div class="barn" data-barn><button class="barn-art" data-act="hire" aria-label="Hire a farmer for ${hireCost(v)} crops">${done ? '' : `<span class="sign">${v.animals.length >= MAX_FARMERS ? 'Full' : `+ Hire ${hireCost(v)}`}</span>`}</button><div class="crew">${barn}</div></div>
+      ${elders()}${truck()}${fox()}</div>
+    ${paper ? newspaper(actions) : `<div class="dock">${buildMenu}${done && !show ? '' : `<div class="bubble">${bubble}</div>`}${end}</div>`}
     ${done || show ? '' : `<div class="links">${daily === today() ? '' : '<button class="link" data-act="daily">Play today\'s village</button>'}
-      <button class="link" data-act="new">Start a new village</button></div>`}`;
-  if (show?.phase === 3) countUp();
+      <button class="link" data-act="new">Start a new village</button>
+      <button class="link" data-act="story">Story</button>
+      <button class="link" data-act="sound" aria-pressed="${!muted}">Sound: ${muted ? 'off' : 'on'}</button>
+      <button class="link" data-act="music" aria-pressed="${!musicOff}">Music: ${musicOff ? 'off' : 'on'}</button>
+      <button class="link" data-act="auto" aria-pressed="${autoHarvest}">Auto-harvest: ${autoHarvest ? 'on' : 'off'}</button></div>`}`;
 }
 
-function countUp() {
-  const el = document.querySelector('.count');
-  if (!el || !show) return;
-  const from = show.before, to = v.harvest, t0 = performance.now();
-  const tick = (t: number) => {
-    const k = Math.min(1, (t - t0) / 1200);
-    el.textContent = String(Math.round(from + (to - from) * k));
-    if (k < 1 && show) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}
 
 /** What the day's show says once the work starts: the funniest thing that happened. */
 function eventLine(fields: FieldResult[]) {
@@ -279,9 +369,9 @@ function eventLine(fields: FieldResult[]) {
 }
 
 function playDay(before: number, fields: FieldResult[]) {
-  const lines = ['The sun comes up. The crops wake...', 'Everyone gets to work.', eventLine(fields), `Harvest time! <b>+${dayTotal(fields)}</b>`,
-    seasonOver(v) ? 'The first snow falls...' : 'Night falls. The village sleeps...'];
-  show = { phase: 0, before, timers: [] };
+  const lines = ['The sun comes up. The crops wake...', 'Everyone gets to work.', eventLine(fields)];
+  show = { phase: 0, before, timers: [], fields, gained: 0,
+    left: new Set(fields.filter((f) => f.workers.length).map((f) => f.plot)) };
   let at = 0;
   lines.forEach((line, phase) => {
     show!.timers.push(window.setTimeout(() => {
@@ -290,10 +380,66 @@ function playDay(before: number, fields: FieldResult[]) {
       document.body.dataset.sky = SKY[phase];
       bubble = line;
       render();
+      if (phase === 0) play('rooster', { volume: 0.6 });
+      if (phase === 2) for (const f of fields) for (const w of f.workers) { // munch and stomp in time with the bubbles
+        const t = v.animals[w.id].tastes[f.crop];
+        if (t === 'wontEat') continue;
+        const at = fieldOrder(f.plot) * 0.3 + 0.1;
+        play(t === 'likes' ? 'munch' : 'stomp', { delay: at, volume: 0.6 }); // animals only speak when you touch them
+      }
     }, at));
     at += PHASE_MS[phase];
   });
-  show.timers.push(window.setTimeout(finishDay, at));
+  show.timers.push(window.setTimeout(startHarvest, at));
+}
+
+/** Harvest: the fields pop one after another on their own; swiping the basket just grabs them sooner (never waits for you). */
+// Ripe fields wait for the basket; picking them automatically is an option (off by default)
+const AUTO_KEY = 'animal-village-auto-harvest';
+let autoHarvest = localStorage.getItem(AUTO_KEY) === '1';
+
+function startHarvest() {
+  if (!show) return;
+  show.phase = 3;
+  document.body.dataset.sky = SKY[3];
+  bubble = !show.left.size ? 'Nothing to pick today.'
+    : autoHarvest ? '<b>Harvest time!</b>'
+    : `<b>Harvest time!</b> ${v.day <= 3 ? 'Swipe the basket across the ripe fields (or tap them).' : 'Grab the basket!'}`;
+  render();
+  if (!show.left.size) { show.timers.push(window.setTimeout(startNight, 1200)); return; }
+  if (!autoHarvest) return; // they stay ripe until you pick them
+  // each tick picks the next field still left (left to right, top to bottom), so swiping only ever speeds it up
+  const next = () => { if (show?.left.size) collect(Math.min(...show.left)); };
+  for (let i = 0; i < show.left.size; i++) show.timers.push(window.setTimeout(next, 900 + i * 450));
+}
+
+function collect(plot: number) {
+  if (!show || show.phase !== 3 || !show.left.delete(plot)) return;
+  const f = show.fields.find((x) => x.plot === plot)!;
+  const el = document.querySelector(`[data-plot="${plot}"]`);
+  el?.classList.remove('ripe');
+  el?.insertAdjacentHTML('beforeend', `<span class="pop">+${f.produced}${f.eaten ? ` <i>-${f.eaten}</i>` : ''}</span>`);
+  play('collect');
+  show.gained += f.net;
+  const count = document.querySelector('.count');
+  if (count) count.textContent = String(show.before + show.gained);
+  if (!show.left.size) {
+    bubble = `<b>Harvest time!</b> <b>+${dayTotal(show.fields)}</b> into the basket.`;
+    const b = document.querySelector('.bubble');
+    if (b) b.innerHTML = bubble;
+    show.timers.push(window.setTimeout(startNight, 800));
+  }
+}
+
+function startNight() {
+  if (!show) return;
+  show.phase = 4;
+  document.body.dataset.sky = SKY[4];
+  bubble = seasonOver(v) ? 'Headlights on the path... the fox is coming.' : 'Night falls. The village sleeps...';
+  render();
+  play('night');
+  duckMusic(true);
+  show.timers.push(window.setTimeout(finishDay, PHASE_MS[4]));
 }
 
 function finishDay() {
@@ -301,7 +447,8 @@ function finishDay() {
   show.timers.forEach(clearTimeout);
   show = null;
   delete document.body.dataset.sky; // morning fades back in
-  const left = SEASON_DAYS - v.day + 1, need = WINTER_STORE - v.harvest;
+  duckMusic(false);
+  const left = SEASON_DAYS - v.day + 1, need = v.foxPrice - worth(v);
   morning = true;
   const pairs = (report ?? []).flatMap((f) => f.workers.flatMap((w) => {
     const a = v.animals[w.id];
@@ -309,22 +456,37 @@ function finishDay() {
       w.withRival && a.id < a.rival && fill(RIVAL_LINE, { a: a.name, b: v.animals[a.rival].name })].filter(Boolean);
   })).join(' ');
   if (v.event?.kind === 'grumpy') assign[v.event.animal] = null;
-  bubble = seasonOver(v) ? 'Snow falls on the village...'
+  bubble = seasonOver(v) ? 'The fox steps out of his car, briefcase in hand...'
     : `A new morning. Yesterday brought in <b>+${dayTotal(report ?? [])}</b>. ${pairs}`
-      + (left <= 4 ? ` <b>${left} day${left === 1 ? '' : 's'} until winter</b>${need > 0 ? `, ${need} more to store.` : '. The store is full enough.'}` : '');
+      + (left <= 4 ? ` <b>${left} day${left === 1 ? '' : 's'} until the fox comes</b>${need > 0 ? `, ${need} crops short.` : '. You have enough!'}` : '');
   if (seasonOver(v) && daily) recordDaily();
+  if (seasonOver(v)) endAt = performance.now(); // before drawing: the truck, then the fox, play from this moment
   render();
+  if (seasonOver(v)) {
+    const fox: [Sound, number?][] = foxPaid(v) ? [['win', 0.2], ['stomp', 0.1], ['stomp', 0.2], ['fox']] : [['lose', 0.2], ['fox_laugh']];
+    playInOrder([['horn', 0.1], ['truck_go', 0.2], ['coins', 0.3], ...fox]);
+    window.setTimeout(render, TRUCK_DRIVE * 1000 + 50); // the truck has gone: in comes the fox
+    window.setTimeout(() => { render(); play('newspaper'); }, (TRUCK_DRIVE + (foxPaid(v) ? FOX_TANTRUM : 3)) * 1000 + 50); // truck, fox, then the newspaper
+  } else {
+    if (v.event) play('event', { delay: 0.3 });
+    if (foxVisits()) {
+      foxAt = performance.now();
+      bubble += ` <b>The fox:</b> "${FOX_LINES[v.day % FOX_LINES.length]}"`;
+      playInOrder([['fox', 0.3], ['fox_laugh', 0, 0.8]], FOX_VISIT * 0.2); // mutters, then laughs while he rubs his hands
+      window.setTimeout(render, FOX_VISIT * 1000);
+    }
+  }
 }
 
 const bestDaily = (): Record<string, number> => JSON.parse(localStorage.getItem(DAILY_KEY) ?? '{}');
 function recordDaily() {
-  const all = bestDaily(), spare = v.harvest - WINTER_STORE;
+  const all = bestDaily(), spare = worth(v) - v.foxPrice;
   all[daily!] = Math.max(all[daily!] ?? -Infinity, spare);
   localStorage.setItem(DAILY_KEY, JSON.stringify(all));
 }
 
 async function share() {
-  const result = survivesWinter(v) ? `made it through winter with ${v.harvest - WINTER_STORE} to spare` : `stored ${v.harvest} of ${WINTER_STORE} before winter`;
+  const result = foxPaid(v) ? `saved the farm from the fox with ${worth(v) - v.foxPrice} crops to spare` : `had ${worth(v)} of the fox's ${v.foxPrice} crops`;
   const text = `Animal Village ${daily}: my village ${result}. 🐷🐮🐴🐑\n${location.origin}${location.pathname}`;
   try {
     if (navigator.share) await navigator.share({ text });
@@ -349,12 +511,33 @@ function hoverHint(id: number, el: HTMLElement | null) {
     : a.hints[crop] ? say(a, crop, v.day) : `${a.name} sniffs the ${CROP_NAME[crop]}... and says nothing.`;
 }
 
+let basket: HTMLElement | null = null;
+function swipe(e: PointerEvent) {
+  if (!basket) return;
+  basket.style.transform = `translate(${e.clientX - 28}px, ${e.clientY - 40}px)`;
+  const plot = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-plot]')?.dataset.plot;
+  if (plot != null) collect(Number(plot));
+}
+
 document.addEventListener('pointerdown', (e) => {
+  unlock(); // phones allow sound only after a touch
+  if (!e.isPrimary) return; // a second finger never starts a drag
+  if (drag || basket) endDrag(false); // the last drag never got its "finger up" (slid off the page, app switched): drop it
+  document.querySelectorAll('.ghost').forEach((g) => g.remove());
+  if (show?.phase === 3 && show.left.size && !(e.target as HTMLElement).closest('[data-act]')) {
+    basket = document.createElement('div');
+    basket.className = 'ghost basket-ghost';
+    document.body.append(basket);
+    play('swoosh');
+    swipe(e);
+    return;
+  }
   const chipEl = (e.target as HTMLElement).closest<HTMLElement>('[data-animal]');
   if (chipEl && !seasonOver(v) && !show) drag = { id: Number(chipEl.dataset.animal), x: e.clientX, y: e.clientY, ghost: null, over: null };
 });
 
 document.addEventListener('pointermove', (e) => {
+  if (basket) return swipe(e);
   if (!drag) return;
   if (!drag.ghost) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return; // still a tap
@@ -363,6 +546,7 @@ document.addEventListener('pointermove', (e) => {
     drag.ghost.innerHTML = sprite(v.animals[drag.id], ROW.walk);
     document.body.append(drag.ghost);
     document.querySelector(`[data-animal="${drag.id}"]`)?.classList.add('lifted');
+    play(v.animals[drag.id].species, { volume: 0.7 });
   }
   drag.ghost.style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 44}px)`;
   const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-plot], [data-barn]') ?? null;
@@ -375,8 +559,10 @@ document.addEventListener('pointermove', (e) => {
 });
 
 function endDrag(drop: boolean) {
+  if (basket) { basket.remove(); basket = null; dragEndedAt = performance.now(); return; }
   const d = drag;
   drag = null;
+  document.querySelector('.lifted')?.classList.remove('lifted');
   if (!d?.ghost) return; // it was a tap: the click handler takes it
   d.ghost.remove();
   dragEndedAt = performance.now();
@@ -389,18 +575,29 @@ function endDrag(drop: boolean) {
 }
 document.addEventListener('pointerup', () => endDrag(true));
 document.addEventListener('pointercancel', () => endDrag(false));
+window.addEventListener('blur', () => endDrag(false)); // switched apps or tabs mid-drag
 
 document.addEventListener('click', (e) => {
   if (performance.now() - dragEndedAt < 300) return; // the click a drag leaves behind
   const el = e.target as HTMLElement;
   const act = el.closest<HTMLElement>('[data-act]')?.dataset.act;
   const crop = el.closest<HTMLElement>('[data-build]')?.dataset.build as Crop | undefined;
+  const elder = el.closest<HTMLElement>('[data-elder]')?.dataset.elder as 'grandma' | 'grandpa' | undefined;
+  const upgrade = el.closest<HTMLElement>('[data-upgrade]')?.dataset.upgrade as Upgrade | undefined;
   const chipEl = el.closest<HTMLElement>('[data-animal]');
   const plotEl = el.closest<HTMLElement>('[data-plot]');
   const inBarn = !!el.closest('[data-barn]');
   const target = plotEl ? Number(plotEl.dataset.plot) : null;
 
-  if (show) return finishDay(); // any tap skips the show
+  if (show) { // a tap skips ahead, but never past the harvest: that's the basket's job
+    if (show.phase === 3 && show.left.size) return;
+    if (show.phase < 3 && !autoHarvest) { show.timers.forEach(clearTimeout); show.timers = []; return startHarvest(); }
+    return finishDay();
+  }
+  if (act === 'auto') { autoHarvest = !autoHarvest; localStorage.setItem(AUTO_KEY, autoHarvest ? '1' : ''); play('tap'); render(); return; }
+  if (act === 'sound') { setMuted(!muted); if (!muted) play('tap'); render(); return; }
+  if (act === 'music') { setMusicOff(!musicOff); render(); return; }
+  if (act === 'story') { introPage = 0; story(); playInOrder([['page', 0.3], ...INTRO[0].sfx]); return; }
   // tap twice to leave mid-season (pop-up confirms are blocked in some hosts, and clumsy on phones)
   const leave = () => {
     if (seasonOver(v) || el.closest('[data-armed]')) return true;
@@ -413,18 +610,46 @@ document.addEventListener('click', (e) => {
   if (act === 'daily') { if (leave()) start(dailySeed(today()), today()); return; }
   if (act === 'same') return start(v.seed, daily);
   if (act === 'share') return void share();
+  if (elder && !show) { // tap the old couple: they mumble something that fits how things are going
+    const pool = ELDER_LINES[elder][elderMood()];
+    bubble = `<b>${elder === 'grandma' ? 'Grandma' : 'Grandpa'}:</b> "${pool[Math.floor(Math.random() * pool.length)]}"`;
+    if (elder === 'grandpa' && !seasonOver(v)) { // grandpa's tool shed: upgrades for crops
+      menu = SHED_MENU;
+      bubble += ` <small>His shed: ${(Object.keys(UPGRADE_NAME) as Upgrade[]).map((u) => `<b>${UPGRADE_NAME[u][0]}</b>: ${UPGRADE_NAME[u][1]}`).join('; ')}. Spend wisely: every crop spent is one less for the fox!</small>`;
+    }
+    play(elder);
+    talking = elder; clearTimeout(talkTimer);
+    talkTimer = window.setTimeout(() => { talking = null; render(); }, 1800);
+    return render();
+  }
+  if (act === 'next' && nextSeason(v)) {
+    play('build');
+    bubble = `<b>Season ${v.season}.</b> The fox will be back on day ${SEASON_DAYS}, and this time he wants <b>${v.foxPrice}</b>.`;
+    save(); return render();
+  }
   if (seasonOver(v)) return;
   morning = false;
   if (act === 'end') {
-    const before = v.harvest;
+    play('tap');
+    const before = v.coins;
     report = endDay(v, assign);
     for (const f of report) for (const w of f.workers) known.add(`${w.id}:${f.crop}`);
     selected = menu = null;
     save();
     return playDay(before, report);
   }
-  else if (act === 'cancel') menu = null;
+  else if (act === 'cancel') { menu = null; play('tap'); }
   else if (act === 'sell') sellHere();
+  else if (act === 'hire') { // holding an animal: tapping the barn sends it home; otherwise offer to hire
+    if (selected !== null) place(selected, null);
+    else { menu = HIRE_MENU; play('tap'); bubble = v.animals.length >= MAX_FARMERS ? 'The barn is full. No more room for farmers.' : `Hire a new farmer for <b>${hireCost(v)}</b>? You won't know what they like until you try.`; }
+  }
+  else if (act === 'hire-yes') { menu = null; hireHere(); }
+  else if (upgrade) {
+    if (buyUpgrade(v, upgrade)) { play('build'); bubble = `<b>Grandpa:</b> "${UPGRADE_NAME[upgrade][0]}, level ${level(v, upgrade)}. Now ${UPGRADE_NAME[upgrade][1]}!"`; }
+    menu = null;
+  }
+  else if (act === 'truck') { play('horn', { volume: 0.6 }); bubble = `The old truck waits for day ${SEASON_DAYS}, then takes the whole basket to town to pay the fox. Every crop you keep counts!`; }
   else if (crop) buildHere(crop);
   else if (chipEl) {
     const id = Number(chipEl.dataset.animal);
@@ -433,6 +658,7 @@ document.addEventListener('click', (e) => {
     else {
       selected = selected === id ? null : id;
       const a = v.animals[id];
+      if (selected !== null) play(a.species, { volume: 0.7 });
       if (selected !== null) bubble = `<b>${a.name} the ${a.species}</b>: ${notes(a)}. Tap a field.`;
     }
   } else if (target !== null) tapPlot(target);
@@ -440,5 +666,49 @@ document.addEventListener('click', (e) => {
   save();
   render();
 });
+
+// The intro comic: four panels, one per screen, turned like pages. Shown once on first launch; "Story" replays it.
+const INTRO_KEY = 'animal-village-intro-seen';
+type Bubble = { text: string; x: number; y: number; w: number; tail: number }; // % of the panel; tail: % across the bubble's bottom
+type Sfx = [Sound, number?, number?]; // sound, pause after it (s), volume: played in order, never over each other
+const INTRO: { caption: string; bubbles: Bubble[]; sfx: Sfx[] }[] = [
+  { caption: 'For fifty years, Grandma and Grandpa farmed this little valley.',
+    bubbles: [{ text: 'What a lovely evening, dear.', x: 4, y: 33, w: 44, tail: 35 }, { text: 'Mm-hmm.', x: 58, y: 40, w: 26, tail: 30 }],
+    sfx: [['rocking', 0.3, 0.7], ['grandma', 0.4], ['grandpa']] },
+  { caption: 'One evening, a visitor came up the path.',
+    bubbles: [{ text: 'This farm owes money. Pay me by day 15... or it\'s MINE!', x: 42, y: 15, w: 54, tail: 72 }],
+    sfx: [['fox', 0.4], ['fox_laugh']] },
+  { caption: 'With no other way out, Grandpa signed.',
+    bubbles: [{ text: 'Oh, dear...', x: 52, y: 13, w: 34, tail: 30 }],
+    sfx: [['sob', 0, 0.8]] },
+  { caption: 'That night, behind the barn, the animals made a promise.',
+    bubbles: [{ text: 'We\'ll save the farm!', x: 3, y: 40, w: 46, tail: 40 }],
+    sfx: [['pig', 0.25], ['cow', 0.25], ['horse', 0.25], ['sheep', 0.5], ['stomp', 0.4], ['sting', 0, 0.8]] },
+];
+let introPage = localStorage.getItem(INTRO_KEY) ? -1 : 0;
+const storyEl = document.createElement('div');
+storyEl.id = 'story';
+document.body.append(storyEl);
+function story() {
+  storyEl.hidden = introPage < 0;
+  storyEl.innerHTML = introPage < 0 ? '' : `<div class="comic" role="dialog" aria-label="Story, page ${introPage + 1} of ${INTRO.length}">
+    <div class="page" data-story="next"><div class="panel"><img src="story/intro-${introPage + 1}.jpg" alt="">
+      <p class="caption">${INTRO[introPage].caption}</p>
+      ${INTRO[introPage].bubbles.map((b, i) => `<p class="speech" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;--tail:${b.tail}%;animation-delay:${0.6 + i * 0.7}s">${b.text}</p>`).join('')}
+    </div></div>
+    <div class="comic-bar"><button data-story="skip">Skip</button><span>${introPage + 1} / ${INTRO.length}</span>
+      <button data-story="next">${introPage === INTRO.length - 1 ? 'Save the farm!' : 'Next ›'}</button></div></div>`;
+}
+storyEl.addEventListener('click', (e) => {
+  e.stopPropagation(); // the game underneath never sees story taps
+  unlock();
+  const act = (e.target as HTMLElement).closest<HTMLElement>('[data-story]')?.dataset.story;
+  if (!act) return;
+  introPage = act === 'skip' || introPage === INTRO.length - 1 ? -1 : introPage + 1;
+  if (introPage < 0) { localStorage.setItem(INTRO_KEY, '1'); stopScene(); }
+  story();
+  if (introPage >= 0) playInOrder([['page', 0.3], ...INTRO[introPage].sfx]);
+});
+story();
 
 load();

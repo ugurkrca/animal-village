@@ -1,0 +1,172 @@
+# Gemini prompts: characters
+
+Attach `public/sprites/pig.png` and `public/sprites/barn.png` to every prompt as style references.
+The cleaner (scripts/clean_sprites.py) expects art on flat cyan #00FFFF.
+
+## Grandma
+
+```
+Create a pixel-art SPRITE SHEET of one character for a cozy top-down farming
+game. Match the attached sprites exactly: same chunky pixel size, same dark
+brown outline (#3B2F22), same warm soft colours, flat shading with 2-3 tones
+per colour, same cute chunky proportions (big head, small body), facing the
+viewer.
+
+CHARACTER: GRANDMA. A sweet, small, round old farm lady. White hair in a
+neat bun, small round glasses, rosy cheeks, a kind smile. A pale yellow
+dress with tiny flowers and a white apron. Soft brown shoes.
+
+LAYOUT: 4 columns x 5 rows of equal square cells on a flat, plain cyan
+(#00FFFF) background. Grandma is the same size in every cell, with her
+feet (or the chair's feet) on the same line in each row.
+Row 1: standing idle, 4 frames of gentle breathing (tiny up-down movement).
+Row 2: standing and talking, 4 frames (mouth open and closed, one hand
+       making a small gesture).
+Row 3: sitting in a wooden rocking chair, seen from the front-side,
+       4 frames of the chair rocking slowly back and forth, knitting.
+Row 4: sitting in the SAME rocking chair, worried: 4 frames of her
+       wringing her hands, the chair still.
+Row 5: standing and cheering happily, both arms up, 4 frames of a little
+       hop.
+The rocking chair must look exactly the same in rows 3 and 4; only its
+tilt changes.
+
+DO NOT: no text, no speech bubbles, no shadows on the background, no
+anti-aliasing or blur, nothing touching the cell edges, no other
+characters.
+```
+
+## Grandpa
+
+```
+Create a pixel-art SPRITE SHEET of one character for a cozy top-down farming
+game. Match the attached sprites exactly: same chunky pixel size, same dark
+brown outline (#3B2F22), same warm soft colours, flat shading with 2-3 tones
+per colour, same cute chunky proportions (big head, small body), facing the
+viewer.
+
+CHARACTER: GRANDPA. A kind, slightly stooped old farmer. Bald on top with
+white hair on the sides and a big bushy white moustache, a worn straw hat,
+blue overalls over a red checked shirt, brown boots, a wooden cane.
+
+LAYOUT: 4 columns x 5 rows of equal square cells on a flat, plain cyan
+(#00FFFF) background. Grandpa is the same size in every cell, with his
+feet (or the chair's feet) on the same line in each row.
+Row 1: standing idle leaning on his cane, 4 frames of gentle breathing.
+Row 2: standing and talking, 4 frames (moustache moving as his mouth opens
+       and closes, a small wave of the hand).
+Row 3: sitting in a wooden rocking chair, seen from the front-side,
+       4 frames of the chair rocking slowly back and forth, cane across
+       his lap.
+Row 4: sitting in the SAME rocking chair, worried: 4 frames of him
+       frowning and rubbing his chin, the chair still.
+Row 5: standing and cheering happily, waving his straw hat in the air,
+       4 frames of a little hop.
+The rocking chair must look exactly the same in rows 3 and 4; only its
+tilt changes.
+
+DO NOT: no text, no speech bubbles, no shadows on the background, no
+anti-aliasing or blur, nothing touching the cell edges, no other
+characters.
+```
+
+## The fox (v3, used)
+
+The v2 prompt was refused ("third-party content"): the phrase "classic animated-film con man" points at famous film foxes.
+v3 describes an original fox (bowler hat, gold tooth) with no film reference, and produced art/source/fox.png.
+
+```
+Create a pixel-art SPRITE SHEET of one original character for a cozy
+farming game. Match the attached sprites exactly: same chunky pixel size,
+same dark brown outline (#3B2F22), same warm soft colours, flat shading
+with 2-3 tones per colour.
+
+CHARACTER: a greedy fox businessman, the villain of a cute farm game.
+Funny-evil, never scary.
+- Tall, skinny, slightly hunched forward, standing on two legs, with long
+  thin arms and long bony fingers in grey gloves.
+- A long, narrow, pointed face. Half-closed scheming eyes with thin slanted
+  eyebrows. A wide, crooked, smug grin with one shiny gold tooth.
+- Deep red-orange fur, a small black bowler hat.
+- A tight dark purple suit with thin stripes, a red tie, a gold watch chain.
+- A black briefcase with a gold clasp.
+- A long bushy tail with a white tip.
+
+LAYOUT: 4 columns x 6 rows of equal square cells on a flat, plain cyan
+(#00FFFF) background. Rows: 1 idle, 2 talking (finger raised), 3 walking
+right, 4 rubbing fingers greedily (briefcase on the ground), 5 looking
+around, 6 silly tantrum (stomping, bowler hat popping up).
+
+DO NOT: no text, no speech bubbles, no money symbols, no weapons, nothing
+scary or realistic, no shadows on the background, no anti-aliasing or
+blur, nothing touching the cell edges, no other characters.
+```
+
+## The truck (used)
+
+2 cells: empty bed, loaded bed. The engine shudder, exhaust and drive-off are CSS (index.html), not drawn frames.
+
+## Comic: intro (4 panels) and endings
+
+Attach art/source/grandma.png, art/source/grandpa.png, art/source/fox.png (and art/source/farm-map.png, pig.png)
+so the characters look the same in every panel.
+
+### Intro sheet
+
+```
+Create a 4-panel pixel-art COMIC PAGE for the opening of a cozy farming
+game, in a 2 x 2 grid of equal square panels with thin cream borders.
+Use the attached character sheets exactly: the same grandma, grandpa and
+fox (same faces, clothes and colours), and the same chunky pixel-art style,
+dark brown outlines (#3B2F22), warm soft colours and flat shading.
+No text, no speech bubbles, no captions anywhere (the game adds them).
+
+Panel 1 (top left): a warm golden evening on a small farm. Grandma and
+grandpa sit side by side in wooden rocking chairs on the porch of a red
+barn, smiling, fields of corn and an apple tree behind them.
+Panel 2 (top right): a shiny black car has stopped on the dirt path. The
+fox in his purple striped suit and bowler hat stands in front of the
+couple, grinning with his gold tooth, holding out a long paper contract.
+Panel 3 (bottom left): close-up of the couple looking worried. Grandpa
+signs the contract with a shaky hand, grandma holds his arm, a tear on her
+cheek. The fox's shadow falls over them.
+Panel 4 (bottom right): behind the barn at night, a pig, a cow, a horse
+and a sheep huddle together in a circle under the moon, looking
+determined. The pig slams a hoof down in the middle.
+
+DO NOT: no text, no letters, no speech bubbles, no logos, no anti-aliasing
+or blur, no other characters.
+```
+
+### Ending: saved
+
+```
+Create one square pixel-art COMIC PANEL for the happy ending of a cozy
+farming game, using the attached character sheets exactly (same grandma,
+grandpa, fox, pig, cow, horse and sheep) in the same chunky pixel-art style,
+dark brown outlines (#3B2F22) and warm colours. No text, no speech bubbles.
+
+A sunny farm yard full of crates of corn, carrots, apples and green beans.
+In the foreground the fox, red-faced with fury, stomps his foot, his bowler
+hat flying off and his torn contract falling in pieces. Behind him grandma
+and grandpa hug and laugh, and the pig, cow, horse and sheep jump and cheer.
+
+DO NOT: no text, no letters, no anti-aliasing or blur.
+```
+
+### Ending: lost
+
+```
+Create one square pixel-art COMIC PANEL for the sad but gentle ending of a
+cozy farming game, using the attached character sheets exactly (same
+grandma, grandpa, fox, pig, cow, horse and sheep) in the same chunky
+pixel-art style, dark brown outlines (#3B2F22) and soft, faded colours.
+No text, no speech bubbles.
+
+Dusk on the farm. The fox stands by the red barn, smugly jingling a ring of
+keys. Grandma and grandpa walk away down the dirt path with a small cart of
+belongings, holding hands, and the pig, cow, horse and sheep walk loyally
+behind them. Sad, but warm and hopeful, not dark.
+
+DO NOT: no text, no letters, no anti-aliasing or blur.
+```

@@ -1,15 +1,16 @@
 // Simple players to measure the economy.
-//   careful:  knows every animal's taste; grows early in the season, saves for winter late
+//   careful:  knows every animal's taste; grows early, saves for the fox late
 //   careless: places at random, same grow-then-save plan (does listening matter?)
-//   greedy:   knows every taste but keeps spending until winter (does saving matter?)
+//   greedy:   knows every taste but keeps spending until the fox comes (does saving matter?)
 //   spammer:  places at random, never builds, just ends days
 import {
-  CROPS, SEASON_DAYS, WINTER_STORE, build, canPlace, clearLand, endDay, fieldCost, landCost, makeVillage, rng, sellField,
+  CROPS, FIELD_CAP, MAX_FARMERS, SEASON_DAYS, build, canPlace, clearLand, endDay, fieldCost, hire, hireCost, landCost,
+  makeVillage, rng, sellField, worth, level, upgradeCost, buyUpgrade, UPGRADE_MAX,
   type Assignment, type Crop, type Taste, type Village,
 } from './sim';
 
 export type Policy = 'careful' | 'greedy' | 'careless' | 'spammer';
-const SAVE_DAYS = 5; // the last days of a season go to the winter store
+const SAVE_DAYS = 5; // the last days of a season go to the fox's price
 const VALUE: Record<Taste, number> = { likes: 12, wontEat: 10, dislikes: -6 }; // a lone worker's net
 
 function knowing(v: Village): Assignment {
@@ -33,22 +34,40 @@ function random(v: Village, r: () => number): Assignment {
   return assign;
 }
 
-/** Buys land and fields while `ok(cost)` allows it. */
-function shop(v: Village, chooseCrop: () => Crop, ok: (cost: number) => boolean) {
-  for (;;) {
+/** Spends while `ok()` allows: careful-style hires when everyone has a good spot and there's room, builds when someone is idle. */
+function shop(v: Village, chooseCrop: () => Crop, ok: () => boolean, r: () => number, randomly: boolean) {
+  for (let guard = 0; guard < 20 && ok(); guard++) {
     const empty = v.plots.findIndex((p) => p.kind === 'empty');
     const locked = v.plots.findIndex((p) => p.kind === 'locked');
-    if (empty >= 0 && v.harvest >= fieldCost(v) && ok(fieldCost(v))) build(v, empty, chooseCrop());
-    else if (empty < 0 && locked >= 0 && v.harvest >= landCost(v) && ok(landCost(v))) clearLand(v, locked);
-    else return;
+    const options = [
+      v.coins >= hireCost(v) && v.animals.length < MAX_FARMERS && 'hire',
+      empty >= 0 && v.coins >= fieldCost(v) && 'build',
+      empty < 0 && locked >= 0 && v.coins >= landCost(v) && 'clear',
+      ...(['tools', 'crates', 'fence'] as const).filter((u) => level(v, u) < UPGRADE_MAX && v.coins >= upgradeCost(v, u)).map((u) => `up:${u}`),
+    ].filter(Boolean) as string[];
+    if (!options.length) return;
+    let act: string;
+    if (randomly) act = options[Math.floor(r() * options.length)];
+    else {
+      const placed = Object.values(knowing(v)).filter((p) => p != null).length;
+      const idle = v.animals.length - placed;
+      const room = v.plots.filter((p) => p.kind === 'field').length * FIELD_CAP - placed;
+      act = idle === 0 && room > 0 && options.includes('hire') ? 'hire'
+        : options.includes('build') ? 'build' : options.includes('clear') ? 'clear'
+        : options.find((o) => o.startsWith('up:')) ?? ''; // spare coins go to grandpa's shed
+      if (!act) return;
+    }
+    if (act.startsWith('up:')) buyUpgrade(v, act.slice(3) as 'tools');
+    else if (act === 'hire') hire(v);
+    else if (act === 'build') build(v, empty, chooseCrop());
+    else clearLand(v, locked);
   }
 }
 
 const score = (v: Village, c: Crop) => v.animals.reduce((s, a) => s + VALUE[a.tastes[c]], 0);
 
-/** Plays one season; returns the winter store at the end. */
-export function playSeason(seed: number, policy: Policy, days = SEASON_DAYS, store = WINTER_STORE): number {
-  const v = makeVillage(seed);
+/** Plays one season; returns what the village has for the fox at the end (crops in the basket). */
+export function playSeason(seed: number, policy: Policy, days = SEASON_DAYS, v: Village = makeVillage(seed)): number {
   const r = rng(seed * 31 + 7);
   while (v.day <= days) {
     const assign = policy === 'careful' || policy === 'greedy' ? knowing(v) : random(v, r);
@@ -62,14 +81,14 @@ export function playSeason(seed: number, policy: Policy, days = SEASON_DAYS, sto
     const randomCrop = () => CROPS[Math.floor(r() * CROPS.length)];
     // grow while a new field still has time to pay for itself, then save for winter
     const growing = policy === 'greedy' || days - v.day + 1 > SAVE_DAYS;
-    shop(v, policy === 'careless' ? randomCrop : bestCrop, () => growing);
+    shop(v, policy === 'careless' ? randomCrop : bestCrop, () => growing, r, policy === 'careless');
   }
-  return v.harvest;
+  return worth(v);
 }
 
-/** Share of villages (seeds 1..n) where a policy survives winter. */
-export function survivalRate(policy: Policy, n = 200, days = SEASON_DAYS, store = WINTER_STORE): number {
+/** Share of villages (seeds 1..n) where a policy can pay the fox `store` coins. */
+export function survivalRate(policy: Policy, n = 200, days = SEASON_DAYS, store = 320): number {
   let ok = 0;
-  for (let seed = 1; seed <= n; seed++) if (playSeason(seed, policy, days, store) >= store) ok++;
+  for (let seed = 1; seed <= n; seed++) if (playSeason(seed, policy, days) >= store) ok++;
   return ok / n;
 }

@@ -22,7 +22,8 @@ const RIVAL_PENALTY = 0.7;
 const HINT_CHANCE = 0.5;
 const ARRIVAL_LOVES_CROP = 0.6; // a new orchard usually brings a horse
 /** Prices: each field or plot of land costs `growth` times the last. Exported so balance scripts can try other values. */
-export const ECONOMY = { fieldBase: 15, fieldGrowth: 1.3, landBase: 12, landGrowth: 1.3, startFarmers: 1 };
+export const ECONOMY = { fieldBase: 10, fieldGrowth: 1.3, landBase: 12, landGrowth: 1.3, hireBase: 10, hireGrowth: 1.3, startFarmers: 1 };
+export const MAX_FARMERS = 12;
 
 export interface Animal {
   id: number; // also its index in the village
@@ -40,11 +41,17 @@ export type Plot = { kind: 'locked' } | { kind: 'empty' } | { kind: 'field'; cro
 export interface Village {
   seed: number;
   day: number;
-  harvest: number; // also the money you build with
+  coins: number; // crops in the basket: they are the money (fields, farmers, land and upgrades cost crops); the truck takes them to the fox on the last day
+  season: number; // 1, 2, ... each won season the fox comes back for more
+  foxPrice: number; // what the fox wants on the last day of this season
+  upgrades?: Partial<Record<Upgrade, number>>; // grandpa's shed: levels bought (missing = 0)
+  /** This season, for the newspaper: crops each farmer grew (by animal id). */
+  made?: number[];
   plots: Plot[];
   animals: Animal[];
   built: number; // fields built so far (prices rise with it)
   cleared: number; // plots of land cleared so far
+  hired?: number; // farmers hired so far (prices rise with it; missing in old saves = 0)
   /** Today's event, announced in the morning so you can plan around it (missing: a normal day). */
   event?: DayEvent | null;
 }
@@ -53,14 +60,34 @@ export interface Village {
 export type DayEvent =
   | { kind: 'rain'; crop: Crop } // that crop grows double
   | { kind: 'heat' } // snackers eat twice as much
-  | { kind: 'market' } // fields sell for more
+  | { kind: 'market' } // fields sell back for more
   | { kind: 'festival' } // friends working together get a bigger bonus
   | { kind: 'grumpy'; animal: number } // one farmer refuses to work
   | { kind: 'snow' }; // everything grows less, but it's too cold to snack
 const SNOW_GROWTH = 0.7;
 const EVENT_CHANCE = 1 / 3;
 const SELL_RATE = 0.5, MARKET_SELL_RATE = 0.8;
+/** The fox's price: FOX_BASE in season 1; each later season it grows, and more so the bigger the farm. Exported for balance scripts. */
+export const FOX = { base: 380, perSeason: 2, perSize: 0.1 }; // bots: careful wins season 1 ~80%, then fewer each season; spending everything (greedy) ~1%
 const FESTIVAL_FRIEND_BONUS = 1.6;
+
+/** Grandpa's shed: each upgrade has 3 levels, each level twice the price of the last. Exported for balance scripts. */
+export const UPGRADES = {
+  tools: { base: 40, per: 0.12 }, // fields grow 12% more per level
+  crates: { base: 40, per: 0.2 }, // farmers on a crop they love grow 20% more per level
+  fence: { base: 30, per: 0.25 }, // animals eat and trample 25% less per level
+};
+export type Upgrade = keyof typeof UPGRADES;
+export const UPGRADE_MAX = 3;
+export const level = (v: Village, u: Upgrade) => v.upgrades?.[u] ?? 0;
+export const upgradeCost = (v: Village, u: Upgrade) => UPGRADES[u].base * 2 ** level(v, u);
+export function buyUpgrade(v: Village, u: Upgrade): boolean {
+  const cost = upgradeCost(v, u);
+  if (level(v, u) >= UPGRADE_MAX || v.coins < cost) return false;
+  v.coins -= cost;
+  v.upgrades = { ...v.upgrades, [u]: level(v, u) + 1 };
+  return true;
+}
 
 /** Which plot each animal works today; missing or null = stays in the barn. */
 export type Assignment = Record<number, number | null>;
@@ -121,21 +148,43 @@ function arrive(v: Village, crop: Crop): Animal {
 export function makeVillage(seed: number): Village {
   const plots: Plot[] = Array.from({ length: PLOTS }, (_, i) => (i < START_OPEN ? { kind: 'empty' } : { kind: 'locked' }));
   plots[0] = { kind: 'field', crop: 'corn' };
-  const v: Village = { seed, day: 1, harvest: 0, plots, animals: [], built: 0, cleared: 0 };
+  const v: Village = { seed, day: 1, coins: 0, season: 1, foxPrice: FOX.base, plots, animals: [], built: 0, cleared: 0 };
   for (let i = 0; i < ECONOMY.startFarmers; i++) arrive(v, i === 0 ? 'corn' : pick(CROPS, rng(seed + i)));
   // no dead starts: the first farmer can always work the corn field they start on
   if (v.animals[0].tastes.corn === 'dislikes') v.animals[0].tastes.corn = 'wontEat';
   return v;
 }
 
+
 export const fieldCost = (v: Village) => Math.round(ECONOMY.fieldBase * ECONOMY.fieldGrowth ** v.built);
 export const landCost = (v: Village) => Math.round(ECONOMY.landBase * ECONOMY.landGrowth ** v.cleared);
 
-/** A season: a fixed number of days, then winter. The store must hold WINTER_STORE harvest by then. */
+/** A season: a fixed number of days, then the fox comes to collect. */
 export const SEASON_DAYS = 15;
-export const WINTER_STORE = 350;
 export const seasonOver = (v: Village, days = SEASON_DAYS) => v.day > days;
-export const survivesWinter = (v: Village, store = WINTER_STORE) => v.harvest >= store;
+
+/** What you have for the fox: every crop in the basket fetches 1 coin when the truck takes them to town. */
+export const worth = (v: Village) => v.coins;
+export const foxPaid = (v: Village) => worth(v) >= v.foxPrice;
+
+/** The fox's price for next season: it grows each season, and more so the bigger the farm. */
+export function nextFoxPrice(v: Village): number {
+  const size = v.plots.filter((p) => p.kind === 'field').length + v.animals.length
+    + Object.values(v.upgrades ?? {}).reduce((s, n) => s + (n ?? 0), 0); // upgrades make the farm worth more to him too
+  return Math.round(FOX.base * FOX.perSeason ** v.season * (1 + FOX.perSize * Math.max(0, size - 2)));
+}
+
+/** After a paid season: the fox takes his coins and comes back next season for more, more still if the farm grew. */
+export function nextSeason(v: Village): boolean {
+  if (!seasonOver(v) || !foxPaid(v)) return false;
+  v.coins -= v.foxPrice;
+  v.foxPrice = nextFoxPrice(v);
+  v.season++;
+  v.made = [];
+  v.day = 1;
+  v.event = null;
+  return true;
+}
 
 /** Rolls the morning's event (never on day 1, so the first day is calm). Deterministic per village and day. */
 function rollEvent(v: Village): DayEvent | null {
@@ -154,30 +203,42 @@ function rollEvent(v: Village): DayEvent | null {
 export const sellValue = (v: Village) =>
   Math.round(ECONOMY.fieldBase * ECONOMY.fieldGrowth ** Math.max(0, v.built - 1) * (v.event?.kind === 'market' ? MARKET_SELL_RATE : SELL_RATE));
 
-/** Sells a field back to cleared land; returns the harvest gained, 0 if not possible. The last field can't be sold. */
+/** Sells a field back to cleared land; returns the coins gained, 0 if not possible. The last field can't be sold. */
 export function sellField(v: Village, plot: number): number {
   if (v.plots[plot]?.kind !== 'field' || v.plots.filter((p) => p.kind === 'field').length < 2) return 0;
   const gain = sellValue(v);
-  v.harvest += gain;
+  v.coins += gain;
   v.plots[plot] = { kind: 'empty' };
   v.built = Math.max(0, v.built - 1); // the next field costs what this one did
   return gain;
 }
 
-/** Builds a field on cleared land; returns the animal it draws in, or null if not possible. */
-export function build(v: Village, plot: number, crop: Crop): Animal | null {
+/** Builds a field on cleared land. Fields are options: more crops, more chances to give each farmer one they like. */
+export function build(v: Village, plot: number, crop: Crop): boolean {
   const cost = fieldCost(v);
-  if (v.plots[plot]?.kind !== 'empty' || v.harvest < cost) return null;
-  v.harvest -= cost;
+  if (v.plots[plot]?.kind !== 'empty' || v.coins < cost) return false;
+  v.coins -= cost;
   v.plots[plot] = { kind: 'field', crop };
   v.built++;
-  return arrive(v, crop);
+  return true;
+}
+
+export const hireCost = (v: Village) => Math.round(ECONOMY.hireBase * ECONOMY.hireGrowth ** (v.hired ?? 0));
+
+/** Hires a farmer: an unknown animal, often one that likes a crop you already grow. Null if not possible. */
+export function hire(v: Village): Animal | null {
+  const cost = hireCost(v);
+  if (v.coins < cost || v.animals.length >= MAX_FARMERS) return null;
+  v.coins -= cost;
+  v.hired = (v.hired ?? 0) + 1;
+  const crops = v.plots.flatMap((p) => (p.kind === 'field' ? [p.crop] : []));
+  return arrive(v, pick(crops.length ? crops : [...CROPS], rng(v.seed * 31 + v.animals.length)));
 }
 
 export function clearLand(v: Village, plot: number): boolean {
   const cost = landCost(v);
-  if (v.plots[plot]?.kind !== 'locked' || v.harvest < cost) return false;
-  v.harvest -= cost;
+  if (v.plots[plot]?.kind !== 'locked' || v.coins < cost) return false;
+  v.coins -= cost;
   v.plots[plot] = { kind: 'empty' };
   v.cleared++;
   return true;
@@ -205,10 +266,13 @@ export function runDay(v: Village, assign: Assignment): FieldResult[] {
       if (withFriend) made *= ev?.kind === 'festival' ? FESTIVAL_FRIEND_BONUS : FRIEND_BONUS;
       if (withRival) made *= RIVAL_PENALTY;
       if (ev?.kind === 'rain' && ev.crop === crop) made *= 2;
+      made *= 1 + UPGRADES.tools.per * level(v, 'tools');
       const taste = a.tastes[crop];
+      if (taste === 'likes') made *= 1 + UPGRADES.crates.per * level(v, 'crates');
       let ate = taste === 'dislikes' ? TRAMPLES : taste !== 'likes' ? 0 : withFriend && v.animals[a.friend].tastes[crop] === 'likes' ? EATS * 2 : EATS;
       if (ev?.kind === 'heat' && taste === 'likes') ate *= 2;
       if (ev?.kind === 'snow') { made *= SNOW_GROWTH; if (taste === 'likes') ate = 0; }
+      ate = Math.round(ate * (1 - UPGRADES.fence.per * level(v, 'fence')));
       produced += made;
       eaten += ate;
       workers.push({ id, out: Math.round(made), ate, withFriend, withRival });
@@ -222,10 +286,13 @@ export function runDay(v: Village, assign: Assignment): FieldResult[] {
 
 export const dayTotal = (fields: FieldResult[]) => fields.reduce((s, f) => s + f.net, 0);
 
-/** Plays the day: adds the harvest and moves to the next morning. */
+/** Plays the day: the harvest goes into the basket (the money), then it's the next morning. */
 export function endDay(v: Village, assign: Assignment): FieldResult[] {
   const fields = runDay(v, assign);
-  v.harvest += dayTotal(fields);
+  for (const f of fields) {
+    v.coins += f.net;
+    for (const w of f.workers) (v.made ??= [])[w.id] = (v.made[w.id] ?? 0) + w.out;
+  }
   v.day++;
   v.event = v.day <= SEASON_DAYS ? rollEvent(v) : null;
   return fields;

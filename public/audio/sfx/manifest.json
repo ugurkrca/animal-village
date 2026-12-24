@@ -1,0 +1,545 @@
+{
+  "pig__t2.mp3": {
+    "id": "pig",
+    "group": "animal",
+    "hash": "7d23b4878232a6ab",
+    "prompt": "A real pig going 'oink': one short, deep, nasal snorting grunt, the classic farm pig sound. Close up and clear, a single grunt, no squeal, no other sounds",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-23T21:05:38.574Z"
+  },
+  "cow.mp3": {
+    "id": "cow",
+    "group": "animal",
+    "hash": "6830114a19b989f8",
+    "prompt": "A real cow going 'moo': one deep, long, resonant moooo, the classic farm cow sound. Close up and clear, a single moo, no other sounds",
+    "duration": 1.2,
+    "loop": false,
+    "cost": 13,
+    "generatedAt": "2026-12-23T21:11:04.242Z"
+  },
+  "pig.mp3": {
+    "id": "pig",
+    "group": "animal",
+    "hash": "7d23b4878232a6ab",
+    "prompt": "A real pig going 'oink': one short, deep, nasal snorting grunt, the classic farm pig sound. Close up and clear, a single grunt, no squeal, no other sounds",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-23T21:05:38.424Z"
+  },
+  "horse.mp3": {
+    "id": "horse",
+    "group": "animal",
+    "hash": "f94c5aafcb9fd831",
+    "prompt": "A real horse giving a deep, low, rumbling nicker followed by a soft breathy snort through the nose, a friendly 'hmph'. Close up and clear, no whinny, no other sounds",
+    "duration": 1,
+    "loop": false,
+    "cost": 11,
+    "generatedAt": "2026-12-23T21:09:45.588Z"
+  },
+  "cow__t2.mp3": {
+    "id": "cow",
+    "group": "animal",
+    "hash": "6830114a19b989f8",
+    "prompt": "A real cow going 'moo': one deep, long, resonant moooo, the classic farm cow sound. Close up and clear, a single moo, no other sounds",
+    "duration": 1.2,
+    "loop": false,
+    "cost": 13,
+    "generatedAt": "2026-12-23T21:11:04.158Z"
+  },
+  "horse__t2.mp3": {
+    "id": "horse",
+    "group": "animal",
+    "hash": "f94c5aafcb9fd831",
+    "prompt": "A real horse giving a deep, low, rumbling nicker followed by a soft breathy snort through the nose, a friendly 'hmph'. Close up and clear, no whinny, no other sounds",
+    "duration": 1,
+    "loop": false,
+    "cost": 11,
+    "generatedAt": "2026-12-23T21:09:46.720Z"
+  },
+  "sheep.mp3": {
+    "id": "sheep",
+    "group": "animal",
+    "hash": "2a268e7d7f171d2c",
+    "prompt": "A real sheep going 'baa': one short, bleating, slightly wobbly baa, the classic farm sheep sound. Close up and clear, a single bleat, no other sounds",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-23T21:08:10.966Z"
+  },
+  "sheep__t2.mp3": {
+    "id": "sheep",
+    "group": "animal",
+    "hash": "2a268e7d7f171d2c",
+    "prompt": "A real sheep going 'baa': one short, bleating, slightly wobbly baa, the classic farm sheep sound. Close up and clear, a single bleat, no other sounds",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-23T21:08:11.145Z"
+  },
+  "munch.mp3": {
+    "id": "munch",
+    "group": "day",
+    "hash": "3a8c401d07e059e9",
+    "prompt": "a cartoon animal munching crunchy vegetables, quick nom nom chewing",
+    "duration": 0.8,
+    "loop": false,
+    "cost": 9,
+    "generatedAt": "2026-12-23T20:45:03.354Z"
+  },
+  "stomp.mp3": {
+    "id": "stomp",
+    "group": "day",
+    "hash": "b1b743402fd0df97",
+    "prompt": "a grumpy cartoon animal stomping twice on soft dirt and huffing",
+    "duration": 0.8,
+    "loop": false,
+    "cost": 9,
+    "generatedAt": "2026-12-23T20:45:03.980Z"
+  },
+  "rooster.mp3": {
+    "id": "rooster",
+    "group": "day",
+    "hash": "39fd5cecc7ed63e4",
+    "prompt": "a rooster crowing once at dawn, a little distant",
+    "duration": 1.5,
+    "loop": false,
+    "cost": 17,
+    "generatedAt": "2026-12-23T20:45:04.274Z"
+  },
+  "night.mp3": {
+    "id": "night",
+    "group": "day",
+    "hash": "1e07c3ab6446a250",
+    "prompt": "gentle crickets chirping on a calm summer night",
+    "duration": 2,
+    "loop": false,
+    "cost": 22,
+    "generatedAt": "2026-12-23T20:45:05.029Z"
+  },
+  "swoosh.mp3": {
+    "id": "swoosh",
+    "group": "harvest",
+    "hash": "2d8d6b52cb8c37dc",
+    "prompt": "a quick soft whoosh of a wicker basket swinging through the air",
+    "duration": 0.5,
+    "loop": false,
+    "cost": 6,
+    "generatedAt": "2026-12-23T20:45:05.091Z"
+  },
+  "collect.mp3": {
+    "id": "collect",
+    "group": "harvest",
+    "hash": "15395ad8e27bf3a8",
+    "prompt": "a happy sparkly pickup chime with a soft rustle of leaves",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-23T20:45:05.461Z"
+  },
+  "pickup.mp3": {
+    "id": "pickup",
+    "group": "ui",
+    "hash": "d4344619896af65c",
+    "prompt": "a soft cute boop, like lifting something light",
+    "duration": 0.5,
+    "loop": false,
+    "cost": 6,
+    "generatedAt": "2026-12-23T20:45:06.325Z"
+  },
+  "drop.mp3": {
+    "id": "drop",
+    "group": "ui",
+    "hash": "4da860d3639541dc",
+    "prompt": "a soft plop of a small animal landing on soft soil",
+    "duration": 0.5,
+    "loop": false,
+    "cost": 6,
+    "generatedAt": "2026-12-23T20:45:06.354Z"
+  },
+  "tap.mp3": {
+    "id": "tap",
+    "group": "ui",
+    "hash": "ca50cdbe2ee24f43",
+    "prompt": "a tiny soft wooden click of a button",
+    "duration": 0.5,
+    "loop": false,
+    "cost": 6,
+    "generatedAt": "2026-12-23T20:45:06.618Z"
+  },
+  "build.mp3": {
+    "id": "build",
+    "group": "ui",
+    "hash": "7c4e0e529b817b51",
+    "prompt": "a small wooden hammer knocking three quick times, building a fence",
+    "duration": 1,
+    "loop": false,
+    "cost": 11,
+    "generatedAt": "2026-12-23T20:45:07.551Z"
+  },
+  "clear.mp3": {
+    "id": "clear",
+    "group": "ui",
+    "hash": "2fb17b8031bbbb2e",
+    "prompt": "rustling bushes and a small shovel digging soft earth",
+    "duration": 0.8,
+    "loop": false,
+    "cost": 9,
+    "generatedAt": "2026-12-23T20:45:07.555Z"
+  },
+  "coins.mp3": {
+    "id": "coins",
+    "group": "ui",
+    "hash": "5bfde18c19ba93f6",
+    "prompt": "a small handful of coins clinking softly",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-23T20:45:07.733Z"
+  },
+  "event.mp3": {
+    "id": "event",
+    "group": "ui",
+    "hash": "be371ec966169cd5",
+    "prompt": "a cheerful little notification chime on a wooden xylophone, two notes",
+    "duration": 0.8,
+    "loop": false,
+    "cost": 9,
+    "generatedAt": "2026-12-23T20:45:08.882Z"
+  },
+  "lose.mp3": {
+    "id": "lose",
+    "group": "end",
+    "hash": "4a726133bc4b5b5e",
+    "prompt": "cold winter wind blowing softly with a sad descending bell note",
+    "duration": 2.5,
+    "loop": false,
+    "cost": 28,
+    "generatedAt": "2026-12-23T20:45:09.537Z"
+  },
+  "win.mp3": {
+    "id": "win",
+    "group": "end",
+    "hash": "9a3aecf216e913d6",
+    "prompt": "a cozy short celebratory winter jingle with sleigh bells and a warm chime",
+    "duration": 2.5,
+    "loop": false,
+    "cost": 28,
+    "generatedAt": "2026-12-23T20:45:09.643Z"
+  },
+  "pig_yum.mp3": {
+    "id": "pig_yum",
+    "group": "animal",
+    "hash": "1c5b2005be33a36b",
+    "prompt": "A real pig eating happily: quick contented snorting grunts, oink oink, with chomping. Close up and clear, no other animals",
+    "duration": 0.9,
+    "loop": false,
+    "cost": 10,
+    "generatedAt": "2026-12-23T21:05:38.671Z"
+  },
+  "pig_grumpy.mp3": {
+    "id": "pig_grumpy",
+    "group": "animal",
+    "hash": "167ee741c7415e3e",
+    "prompt": "A real pig giving one annoyed, grumbly snort-grunt, short and huffy. Close up and clear, a single grunt, no other sounds",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-23T21:05:39.899Z"
+  },
+  "pig_grumpy__t2.mp3": {
+    "id": "pig_grumpy",
+    "group": "animal",
+    "hash": "167ee741c7415e3e",
+    "prompt": "A real pig giving one annoyed, grumbly snort-grunt, short and huffy. Close up and clear, a single grunt, no other sounds",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-23T21:05:39.983Z"
+  },
+  "pig_yum__t2.mp3": {
+    "id": "pig_yum",
+    "group": "animal",
+    "hash": "1c5b2005be33a36b",
+    "prompt": "A real pig eating happily: quick contented snorting grunts, oink oink, with chomping. Close up and clear, no other animals",
+    "duration": 0.9,
+    "loop": false,
+    "cost": 10,
+    "generatedAt": "2026-12-23T21:05:40.008Z"
+  },
+  "cow_yum.mp3": {
+    "id": "cow_yum",
+    "group": "animal",
+    "hash": "4b1c2b1e1c9bf4dd",
+    "prompt": "A real cow chewing grass happily: slow, wet munching and cud chewing with one short, soft, contented low moo. Close up and clear, no other animals",
+    "duration": 1.2,
+    "loop": false,
+    "cost": 13,
+    "generatedAt": "2026-12-23T21:11:05.202Z"
+  },
+  "cow_yum__t2.mp3": {
+    "id": "cow_yum",
+    "group": "animal",
+    "hash": "4b1c2b1e1c9bf4dd",
+    "prompt": "A real cow chewing grass happily: slow, wet munching and cud chewing with one short, soft, contented low moo. Close up and clear, no other animals",
+    "duration": 1.2,
+    "loop": false,
+    "cost": 13,
+    "generatedAt": "2026-12-23T21:11:05.725Z"
+  },
+  "cow_grumpy.mp3": {
+    "id": "cow_grumpy",
+    "group": "animal",
+    "hash": "d2437316e7d8b2f8",
+    "prompt": "A real cow giving one short, low, grumbling moo, annoyed and unimpressed, ending in a huff. Close up and clear, a single moo, no other sounds",
+    "duration": 1.2,
+    "loop": false,
+    "cost": 13,
+    "generatedAt": "2026-12-23T21:11:05.458Z"
+  },
+  "cow_grumpy__t2.mp3": {
+    "id": "cow_grumpy",
+    "group": "animal",
+    "hash": "d2437316e7d8b2f8",
+    "prompt": "A real cow giving one short, low, grumbling moo, annoyed and unimpressed, ending in a huff. Close up and clear, a single moo, no other sounds",
+    "duration": 1.2,
+    "loop": false,
+    "cost": 13,
+    "generatedAt": "2026-12-23T21:11:06.776Z"
+  },
+  "horse_yum.mp3": {
+    "id": "horse_yum",
+    "group": "animal",
+    "hash": "db5a58a8c4fd28cd",
+    "prompt": "A real horse eating an apple: loud crunchy chewing with a contented low nicker. Close up and clear, no other animals",
+    "duration": 1,
+    "loop": false,
+    "cost": 11,
+    "generatedAt": "2026-12-23T21:09:47.784Z"
+  },
+  "horse_yum__t2.mp3": {
+    "id": "horse_yum",
+    "group": "animal",
+    "hash": "db5a58a8c4fd28cd",
+    "prompt": "A real horse eating an apple: loud crunchy chewing with a contented low nicker. Close up and clear, no other animals",
+    "duration": 1,
+    "loop": false,
+    "cost": 11,
+    "generatedAt": "2026-12-23T21:09:47.258Z"
+  },
+  "horse_grumpy.mp3": {
+    "id": "horse_grumpy",
+    "group": "animal",
+    "hash": "3c3e011ff149a38b",
+    "prompt": "A real horse giving one sharp, annoyed snort, a forceful blow through the nostrils with a lip flutter, 'pfff-hmph'. Close up and clear, no whinny, no other sounds",
+    "duration": 1,
+    "loop": false,
+    "cost": 11,
+    "generatedAt": "2026-12-23T21:09:47.928Z"
+  },
+  "horse_grumpy__t2.mp3": {
+    "id": "horse_grumpy",
+    "group": "animal",
+    "hash": "3c3e011ff149a38b",
+    "prompt": "A real horse giving one sharp, annoyed snort, a forceful blow through the nostrils with a lip flutter, 'pfff-hmph'. Close up and clear, no whinny, no other sounds",
+    "duration": 1,
+    "loop": false,
+    "cost": 11,
+    "generatedAt": "2026-12-23T21:09:48.562Z"
+  },
+  "sheep_yum__t2.mp3": {
+    "id": "sheep_yum",
+    "group": "animal",
+    "hash": "3224e2513d04c31c",
+    "prompt": "A real sheep grazing happily: soft munching of grass with one short contented bleat. Close up and clear, no other animals",
+    "duration": 0.9,
+    "loop": false,
+    "cost": 10,
+    "generatedAt": "2026-12-23T21:08:13.341Z"
+  },
+  "sheep_yum.mp3": {
+    "id": "sheep_yum",
+    "group": "animal",
+    "hash": "3224e2513d04c31c",
+    "prompt": "A real sheep grazing happily: soft munching of grass with one short contented bleat. Close up and clear, no other animals",
+    "duration": 0.9,
+    "loop": false,
+    "cost": 10,
+    "generatedAt": "2026-12-23T21:08:11.231Z"
+  },
+  "sheep_grumpy.mp3": {
+    "id": "sheep_grumpy",
+    "group": "animal",
+    "hash": "8a55f12533825dbb",
+    "prompt": "A real sheep giving one short, annoyed, nasal bleat, like a complaint. Close up and clear, a single bleat, no other sounds",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-23T21:08:12.721Z"
+  },
+  "sheep_grumpy__t2.mp3": {
+    "id": "sheep_grumpy",
+    "group": "animal",
+    "hash": "8a55f12533825dbb",
+    "prompt": "A real sheep giving one short, annoyed, nasal bleat, like a complaint. Close up and clear, a single bleat, no other sounds",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-23T21:08:12.337Z"
+  },
+  "grandpa.mp3": {
+    "id": "grandpa",
+    "hash": "e7e619b678ad417c",
+    "prompt": "A kind elderly grandfather mumbling gibberish under his breath, a short low grumbly babble of nonsense syllables, soft and tired. No real words, no language, close up, no music",
+    "duration": 1.6,
+    "loop": false,
+    "cost": 18,
+    "generatedAt": "2026-12-23T21:45:26.369Z"
+  },
+  "grandma__t2.mp3": {
+    "id": "grandma",
+    "hash": "0cef30ef78608932",
+    "prompt": "A sweet elderly grandmother softly murmuring gibberish, a short warm babble of nonsense syllables, gentle and kind, like quiet whispery rambling. No real words, no language, close up, no music",
+    "duration": 1.6,
+    "loop": false,
+    "cost": 18,
+    "generatedAt": "2026-12-23T21:45:26.385Z"
+  },
+  "grandma.mp3": {
+    "id": "grandma",
+    "hash": "0cef30ef78608932",
+    "prompt": "A sweet elderly grandmother softly murmuring gibberish, a short warm babble of nonsense syllables, gentle and kind, like quiet whispery rambling. No real words, no language, close up, no music",
+    "duration": 1.6,
+    "loop": false,
+    "cost": 18,
+    "generatedAt": "2026-12-23T21:45:26.475Z"
+  },
+  "fox.mp3": {
+    "id": "fox",
+    "hash": "a1b21eae2d670c07",
+    "prompt": "A smooth, sly, cold businessman quickly muttering gibberish, a short slick nasal babble of nonsense syllables, smug and impatient. No real words, no language, close up, no music",
+    "duration": 1.6,
+    "loop": false,
+    "cost": 18,
+    "generatedAt": "2026-12-23T21:45:27.528Z"
+  },
+  "fox__t2.mp3": {
+    "id": "fox",
+    "hash": "a1b21eae2d670c07",
+    "prompt": "A smooth, sly, cold businessman quickly muttering gibberish, a short slick nasal babble of nonsense syllables, smug and impatient. No real words, no language, close up, no music",
+    "duration": 1.6,
+    "loop": false,
+    "cost": 18,
+    "generatedAt": "2026-12-23T21:45:27.635Z"
+  },
+  "grandpa__t2.mp3": {
+    "id": "grandpa",
+    "hash": "e7e619b678ad417c",
+    "prompt": "A kind elderly grandfather mumbling gibberish under his breath, a short low grumbly babble of nonsense syllables, soft and tired. No real words, no language, close up, no music",
+    "duration": 1.6,
+    "loop": false,
+    "cost": 18,
+    "generatedAt": "2026-12-23T21:45:27.753Z"
+  },
+  "horn__t2.mp3": {
+    "id": "horn",
+    "hash": "2123e0a065232b08",
+    "prompt": "A tiny, cute old farm pickup truck horn: two short, soft, squeaky little honks, 'meep meep', friendly and cheerful like a toy-sized vintage truck. No engine, no other sounds",
+    "duration": 0.8,
+    "loop": false,
+    "cost": 9,
+    "generatedAt": "2026-12-23T22:36:07.188Z"
+  },
+  "horn.mp3": {
+    "id": "horn",
+    "hash": "2123e0a065232b08",
+    "prompt": "A tiny, cute old farm pickup truck horn: two short, soft, squeaky little honks, 'meep meep', friendly and cheerful like a toy-sized vintage truck. No engine, no other sounds",
+    "duration": 0.8,
+    "loop": false,
+    "cost": 9,
+    "generatedAt": "2026-12-23T22:36:07.362Z"
+  },
+  "truck_go.mp3": {
+    "id": "truck_go",
+    "hash": "7dcd4aa98383ef4b",
+    "prompt": "A small, cute old farm pickup truck slowly putt-putting away down a dirt road: a gentle, rattly little vintage engine, puttering softly and fading into the distance. Calm and charming, not loud, no revving, no horn",
+    "duration": 3,
+    "loop": false,
+    "cost": 33,
+    "generatedAt": "2026-12-23T22:36:11.784Z"
+  },
+  "fox_laugh.mp3": {
+    "id": "fox_laugh",
+    "hash": "10ebdb03555a6237",
+    "prompt": "A sly, smug cartoon villain laughing evilly, a short nasal 'heh-heh-heh-heh' chuckle that rises into a gleeful cackle, playful not scary",
+    "duration": 1.8,
+    "loop": false,
+    "cost": 20,
+    "generatedAt": "2026-12-23T22:33:34.824Z"
+  },
+  "page.mp3": {
+    "id": "page",
+    "hash": "736a0ecaaad7577d",
+    "prompt": "A single real paper page of a comic book being turned by hand: a crisp, quick paper flip and soft flutter, close up, no other sounds",
+    "duration": 0.8,
+    "loop": false,
+    "cost": 9,
+    "generatedAt": "2026-12-23T22:33:34.826Z"
+  },
+  "page__t2.mp3": {
+    "id": "page",
+    "hash": "736a0ecaaad7577d",
+    "prompt": "A single real paper page of a comic book being turned by hand: a crisp, quick paper flip and soft flutter, close up, no other sounds",
+    "duration": 0.8,
+    "loop": false,
+    "cost": 9,
+    "generatedAt": "2026-12-23T22:33:35.023Z"
+  },
+  "sob.mp3": {
+    "id": "sob",
+    "hash": "c6e4ce4a9c571a01",
+    "prompt": "A sweet elderly woman sniffling and softly sobbing once, quiet and sad, close up, no words",
+    "duration": 1.6,
+    "loop": false,
+    "cost": 18,
+    "generatedAt": "2026-12-23T22:33:35.947Z"
+  },
+  "fox_laugh__t2.mp3": {
+    "id": "fox_laugh",
+    "hash": "10ebdb03555a6237",
+    "prompt": "A sly, smug cartoon villain laughing evilly, a short nasal 'heh-heh-heh-heh' chuckle that rises into a gleeful cackle, playful not scary",
+    "duration": 1.8,
+    "loop": false,
+    "cost": 20,
+    "generatedAt": "2026-12-23T22:33:36.158Z"
+  },
+  "rocking.mp3": {
+    "id": "rocking",
+    "hash": "a58eaea8d9b299bd",
+    "prompt": "An old wooden rocking chair creaking slowly back and forth on a porch on a peaceful summer evening, soft crickets",
+    "duration": 2.5,
+    "loop": false,
+    "cost": 28,
+    "generatedAt": "2026-12-23T22:33:36.220Z"
+  },
+  "sting.mp3": {
+    "id": "sting",
+    "hash": "aa42b693b6c67314",
+    "prompt": "A short heroic cartoon music sting: a determined brass fanfare hit with a drum roll ending, cheerful and brave, 2 seconds",
+    "duration": 2,
+    "loop": false,
+    "cost": 22,
+    "generatedAt": "2026-12-23T22:33:37.197Z"
+  },
+  "newspaper.mp3": {
+    "id": "newspaper",
+    "hash": "e5072f5d17dff2e5",
+    "prompt": "A newspaper being snapped open and unfolded with crisp paper rustling, close up, no other sounds",
+    "duration": 1,
+    "loop": false,
+    "cost": 11,
+    "generatedAt": "2026-12-23T22:33:37.647Z"
+  }
+}

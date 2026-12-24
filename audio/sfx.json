@@ -1,0 +1,267 @@
+{
+  "style": "Sound effect for a cute, cozy pixel-art farming game on a phone. Soft, warm, playful and clean. Single sound, no music, no voices talking, no background noise",
+  "effects": [
+    {
+      "id": "pig",
+      "group": "animal",
+      "prompt": "A real pig going 'oink': one short, deep, nasal snorting grunt, the classic farm pig sound. Close up and clear, a single grunt, no squeal, no other sounds",
+      "duration": 0.6,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "pig_yum",
+      "group": "animal",
+      "prompt": "A real pig eating happily: quick contented snorting grunts, oink oink, with chomping. Close up and clear, no other animals",
+      "duration": 0.9,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "pig_grumpy",
+      "group": "animal",
+      "prompt": "A real pig giving one annoyed, grumbly snort-grunt, short and huffy. Close up and clear, a single grunt, no other sounds",
+      "duration": 0.6,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "cow",
+      "group": "animal",
+      "prompt": "A real cow going 'moo': one deep, long, resonant moooo, the classic farm cow sound. Close up and clear, a single moo, no other sounds",
+      "duration": 1.2,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "cow_yum",
+      "group": "animal",
+      "prompt": "A real cow chewing grass happily: slow, wet munching and cud chewing with one short, soft, contented low moo. Close up and clear, no other animals",
+      "duration": 1.2,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "cow_grumpy",
+      "group": "animal",
+      "prompt": "A real cow giving one short, low, grumbling moo, annoyed and unimpressed, ending in a huff. Close up and clear, a single moo, no other sounds",
+      "duration": 1.2,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "horse",
+      "group": "animal",
+      "prompt": "A real horse giving a deep, low, rumbling nicker followed by a soft breathy snort through the nose, a friendly 'hmph'. Close up and clear, no whinny, no other sounds",
+      "duration": 1.0,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "horse_yum",
+      "group": "animal",
+      "prompt": "A real horse eating an apple: loud crunchy chewing with a contented low nicker. Close up and clear, no other animals",
+      "duration": 1.0,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "horse_grumpy",
+      "group": "animal",
+      "prompt": "A real horse giving one sharp, annoyed snort, a forceful blow through the nostrils with a lip flutter, 'pfff-hmph'. Close up and clear, no whinny, no other sounds",
+      "duration": 1.0,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "sheep",
+      "group": "animal",
+      "prompt": "A real sheep going 'baa': one short, bleating, slightly wobbly baa, the classic farm sheep sound. Close up and clear, a single bleat, no other sounds",
+      "duration": 0.6,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "sheep_yum",
+      "group": "animal",
+      "prompt": "A real sheep grazing happily: soft munching of grass with one short contented bleat. Close up and clear, no other animals",
+      "duration": 0.9,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "sheep_grumpy",
+      "group": "animal",
+      "prompt": "A real sheep giving one short, annoyed, nasal bleat, like a complaint. Close up and clear, a single bleat, no other sounds",
+      "duration": 0.6,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "munch",
+      "group": "day",
+      "prompt": "a cartoon animal munching crunchy vegetables, quick nom nom chewing",
+      "duration": 0.8
+    },
+    {
+      "id": "stomp",
+      "group": "day",
+      "prompt": "a grumpy cartoon animal stomping twice on soft dirt and huffing",
+      "duration": 0.8
+    },
+    {
+      "id": "rooster",
+      "group": "day",
+      "prompt": "a rooster crowing once at dawn, a little distant",
+      "duration": 1.5
+    },
+    {
+      "id": "night",
+      "group": "day",
+      "prompt": "gentle crickets chirping on a calm summer night",
+      "duration": 2.0
+    },
+    {
+      "id": "swoosh",
+      "group": "harvest",
+      "prompt": "a quick soft whoosh of a wicker basket swinging through the air",
+      "duration": 0.5
+    },
+    {
+      "id": "collect",
+      "group": "harvest",
+      "prompt": "a happy sparkly pickup chime with a soft rustle of leaves",
+      "duration": 0.6
+    },
+    {
+      "id": "pickup",
+      "group": "ui",
+      "prompt": "a soft cute boop, like lifting something light",
+      "duration": 0.5
+    },
+    {
+      "id": "drop",
+      "group": "ui",
+      "prompt": "a soft plop of a small animal landing on soft soil",
+      "duration": 0.5
+    },
+    {
+      "id": "tap",
+      "group": "ui",
+      "prompt": "a tiny soft wooden click of a button",
+      "duration": 0.5
+    },
+    {
+      "id": "build",
+      "group": "ui",
+      "prompt": "a small wooden hammer knocking three quick times, building a fence",
+      "duration": 1.0
+    },
+    {
+      "id": "clear",
+      "group": "ui",
+      "prompt": "rustling bushes and a small shovel digging soft earth",
+      "duration": 0.8
+    },
+    {
+      "id": "coins",
+      "group": "ui",
+      "prompt": "a small handful of coins clinking softly",
+      "duration": 0.6
+    },
+    {
+      "id": "event",
+      "group": "ui",
+      "prompt": "a cheerful little notification chime on a wooden xylophone, two notes",
+      "duration": 0.8
+    },
+    {
+      "id": "win",
+      "group": "end",
+      "prompt": "a cozy short celebratory winter jingle with sleigh bells and a warm chime",
+      "duration": 2.5
+    },
+    {
+      "id": "lose",
+      "group": "end",
+      "prompt": "cold winter wind blowing softly with a sad descending bell note",
+      "duration": 2.5
+    },
+    {
+      "id": "horn",
+      "prompt": "A tiny, cute old farm pickup truck horn: two short, soft, squeaky little honks, 'meep meep', friendly and cheerful like a toy-sized vintage truck. No engine, no other sounds",
+      "duration": 0.8,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "truck_go",
+      "prompt": "A small, cute old farm pickup truck slowly putt-putting away down a dirt road: a gentle, rattly little vintage engine, puttering softly and fading into the distance. Calm and charming, not loud, no revving, no horn",
+      "duration": 3.0,
+      "takes": 1,
+      "plain": true,
+      "promptInfluence": 0.6
+    },
+    {
+      "id": "page",
+      "prompt": "A single real paper page of a comic book being turned by hand: a crisp, quick paper flip and soft flutter, close up, no other sounds",
+      "duration": 0.8,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.8
+    },
+    {
+      "id": "fox_laugh",
+      "prompt": "A sly, smug cartoon villain laughing evilly, a short nasal 'heh-heh-heh-heh' chuckle that rises into a gleeful cackle, playful not scary",
+      "duration": 1.8,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.6
+    },
+    {
+      "id": "sob",
+      "prompt": "A sweet elderly woman sniffling and softly sobbing once, quiet and sad, close up, no words",
+      "duration": 1.6,
+      "takes": 1,
+      "plain": true,
+      "promptInfluence": 0.6
+    },
+    {
+      "id": "rocking",
+      "prompt": "An old wooden rocking chair creaking slowly back and forth on a porch on a peaceful summer evening, soft crickets",
+      "duration": 2.5,
+      "takes": 1,
+      "plain": true,
+      "promptInfluence": 0.6
+    },
+    {
+      "id": "sting",
+      "prompt": "A short heroic cartoon music sting: a determined brass fanfare hit with a drum roll ending, cheerful and brave, 2 seconds",
+      "duration": 2.0,
+      "takes": 1,
+      "plain": true,
+      "promptInfluence": 0.6
+    },
+    {
+      "id": "newspaper",
+      "prompt": "A newspaper being snapped open and unfolded with crisp paper rustling, close up, no other sounds",
+      "duration": 1.0,
+      "takes": 1,
+      "plain": true,
+      "promptInfluence": 0.8
+    }
+  ]
+}

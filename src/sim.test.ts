@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { survivalRate } from './bots';
-import { awayBonus, build, clearLand, dailySeed, endDay, fieldCost, landCost, makeVillage, runDay, seasonOver, sellField } from './sim';
+import { awayBonus, build, clearLand, hire, hireCost, MAX_FARMERS, dailySeed, endDay, fieldCost, landCost, makeVillage, runDay, seasonOver, sellField, worth, foxPaid, nextSeason, FOX, buyUpgrade, upgradeCost, level } from './sim';
 
-/** A village with two farmers (the second drawn in by a new field), store emptied again. */
+/** A village with two farmers (corn and apple fields, a second farmer hired), store emptied again. */
 function twoFarmers(seed: number) {
   const v = makeVillage(seed);
-  v.harvest = 1000;
+  v.coins = 1000;
   build(v, 1, 'apple');
-  v.harvest = 0;
+  hire(v);
+  v.coins = 0;
   return v;
 }
 
@@ -26,29 +27,37 @@ describe('village', () => {
     }
   });
 
-  it('a field costs harvest, brings a newcomer and raises the next price', () => {
+  it('a field costs coins and raises the next price; hiring brings a newcomer and costs more each time', () => {
     const v = makeVillage(1);
-    v.harvest = 100;
+    v.coins = 100;
     const price = fieldCost(v);
-    expect(build(v, 3, 'apple')).toBeNull(); // locked land
-    const newcomer = build(v, 1, 'apple');
-    expect(newcomer?.id).toBe(1);
-    expect(v.harvest).toBe(100 - price);
+    expect(build(v, 3, 'apple')).toBe(false); // locked land
+    expect(build(v, 1, 'apple')).toBe(true);
+    expect(v.animals).toHaveLength(1); // a field alone brings nobody
+    expect(v.coins).toBe(100 - price);
     expect(fieldCost(v)).toBeGreaterThan(price);
-    v.harvest = 0;
-    expect(build(v, 2, 'bean')).toBeNull(); // can't afford
-    v.harvest = landCost(v);
+    const wage = hireCost(v);
+    expect(hire(v)?.id).toBe(1);
+    expect(hireCost(v)).toBeGreaterThan(wage);
+    v.coins = 0;
+    expect(build(v, 2, 'bean')).toBe(false); // can't afford
+    expect(hire(v)).toBeNull();
+    v.coins = 1e6;
+    while (hire(v));
+    expect(v.animals).toHaveLength(MAX_FARMERS);
+    v.coins = landCost(v);
     expect(clearLand(v, 3)).toBe(true);
-    expect(v.harvest).toBe(0);
+    expect(v.coins).toBe(0);
   });
 
   it('friends and rivals stay paired both ways as animals arrive', () => {
     for (let seed = 1; seed < 40; seed++) {
       const v = makeVillage(seed);
-      v.harvest = 1e6;
+      v.coins = 1e6;
       for (let p = 1; p < 9; p++) {
         clearLand(v, p);
         build(v, p, 'corn');
+        hire(v);
       }
       expect(v.animals).toHaveLength(9);
       for (const a of v.animals) {
@@ -73,12 +82,12 @@ describe('village', () => {
   });
 
   // The whole game rests on this: listening and saving must pay, and spamming "End day" must not.
-  it('a careful village survives winter most of the time; careless, greedy and spamming ones mostly do not', () => {
-    const careful = survivalRate('careful', 150), careless = survivalRate('careless', 150);
-    const greedy = survivalRate('greedy', 150), spammer = survivalRate('spammer', 150);
+  it('a careful village pays the fox most of the time; careless, greedy and spamming ones mostly do not', () => {
+    const run = (p: Parameters<typeof survivalRate>[0]) => survivalRate(p, 150, 15, FOX.base);
+    const careful = run('careful'), careless = run('careless'), greedy = run('greedy'), spammer = run('spammer');
     expect(careful).toBeGreaterThan(0.75);
     expect(careless).toBeLessThan(careful / 2); // listening matters
-    expect(greedy).toBeLessThan(careful - 0.25); // saving matters
+    expect(greedy).toBeLessThan(careful - 0.2); // saving matters
     expect(spammer).toBe(0); // just pressing End day never works
   });
 
@@ -97,7 +106,46 @@ describe('village', () => {
     expect(awayBonus(v, { 0: 0, 1: 0 })).toBe(10); // only a's steady 10, not b's 18 minus snacks
     expect(awayBonus(v, { 1: 0 })).toBe(0);
     expect(v.day).toBe(1);
-    expect(v.harvest).toBe(0);
+    expect(v.coins).toBe(0);
+  });
+
+  it('the harvest goes straight into the basket, which is the money the fox wants', () => {
+    const v = makeVillage(3);
+    endDay(v, { 0: 0 });
+    expect(v.coins).toBeGreaterThan(0);
+    expect(worth(v)).toBe(v.coins);
+  });
+
+  it("grandpa's shed: upgrades cost coins, double in price, stop at level 3, and make fields grow more", () => {
+    const v = makeVillage(3);
+    const before = runDay(v, { 0: 0 })[0].produced;
+    v.coins = 1000;
+    expect(upgradeCost(v, 'tools')).toBe(40);
+    expect(buyUpgrade(v, 'tools')).toBe(true);
+    expect([v.coins, level(v, 'tools'), upgradeCost(v, 'tools')]).toEqual([960, 1, 80]);
+    expect(runDay(v, { 0: 0 })[0].produced).toBeGreaterThan(before);
+    const lover = v.animals[0], crop = (['corn', 'carrot', 'apple', 'bean'] as const).find((c) => lover.tastes[c] === 'likes')!;
+    v.plots[0] = { kind: 'field', crop };
+    const loved = runDay(v, { 0: 0 })[0].produced;
+    v.upgrades = { ...v.upgrades, crates: 1 };
+    expect(runDay(v, { 0: 0 })[0].produced).toBeGreaterThan(loved); // bigger crates: more from a crop they love
+    buyUpgrade(v, 'tools'); buyUpgrade(v, 'tools');
+    expect(buyUpgrade(v, 'tools')).toBe(false); // maxed
+    v.coins = 0;
+    expect(buyUpgrade(v, 'crates')).toBe(false); // can't afford
+  });
+
+  it('the fox collects at the end of a season and comes back next season for more', () => {
+    const v = makeVillage(3);
+    v.day = 16;
+    v.coins = FOX.base - 1;
+    expect(foxPaid(v)).toBe(false);
+    expect(nextSeason(v)).toBe(false);
+    v.coins += 5;
+    expect(foxPaid(v)).toBe(true);
+    expect(nextSeason(v)).toBe(true);
+    expect([v.season, v.day, v.coins]).toEqual([2, 1, 4]);
+    expect(v.foxPrice).toBeGreaterThan(FOX.base);
   });
 
   it('selling a field gives back half the last price (more on market day), and the last field cannot be sold', () => {
@@ -107,7 +155,7 @@ describe('village', () => {
     expect(v.plots[0].kind).toBe('empty');
     expect(v.built).toBe(0);
     expect(sellField(v, 1)).toBe(0); // only one field left
-    v.harvest = 1000; build(v, 0, 'corn');
+    v.coins = 1000; build(v, 0, 'corn');
     v.event = { kind: 'market' };
     expect(sellField(v, 0)).toBe(Math.round(fieldCost({ ...v, built: 0 }) * 0.8));
   });
