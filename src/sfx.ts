@@ -1,7 +1,7 @@
 // Sound effects (made with ElevenLabs: see audio/sfx.json and scripts/generate-sfx.mjs).
 // Phones only allow sound after a tap, so nothing loads until the first touch.
 
-const ANIMALS = ['pig', 'cow', 'horse', 'sheep'] as const;
+const ANIMALS = ['pig', 'cow', 'horse', 'sheep', 'goat', 'donkey', 'rabbit'] as const;
 const NOISES = ANIMALS.flatMap((a) => [a, `${a}_yum`, `${a}_grumpy`] as const);
 const TAKES: Record<string, number> = { ...Object.fromEntries(NOISES.map((n) => [n, 2])), horn: 2, page: 2, fox_laugh: 2, grandma: 3, grandpa: 3 }; // two takes of every animal noise, for variety
 const IDS = [...NOISES, 'munch', 'stomp', 'rooster', 'night', 'swoosh', 'collect',

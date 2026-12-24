@@ -4,7 +4,7 @@
 //   greedy:   knows every taste but keeps spending until the fox comes (does saving matter?)
 //   spammer:  places at random, never builds, just ends days
 import {
-  CRAVE_BONUS, CROPS, FIELD_CAP, cravings, MAX_FARMERS, SEASON_DAYS, build, canPlace, clearLand, endDay, fieldCost, hire, hireCost, landCost,
+  CRAVE_BONUS, cropsOf, cardOffer, takeCard, FIELD_CAP, cravings, MAX_FARMERS, SEASON_DAYS, build, canPlace, clearLand, endDay, fieldCost, hire, hireCost, landCost,
   makeVillage, rng, sellField, worth, GADGETS, GADGET_SLOTS, buyGadget, moveGadget, owned, runDay, shedStock,
   type Assignment, type Crop, type Gadget, type Taste, type Village,
 } from './sim';
@@ -100,13 +100,20 @@ export function playSeason(seed: number, policy: Policy, days = SEASON_DAYS, v: 
     });
     endDay(v, assign);
     if (policy === 'spammer') continue;
-    const bestCrop = () => CROPS.reduce((b, c) => (score(v, c) > score(v, b) ? c : b));
-    const randomCrop = () => CROPS[Math.floor(r() * CROPS.length)];
+    const crops = cropsOf(v);
+    const bestCrop = () => crops.reduce((b, c) => (score(v, c) > score(v, b) ? c : b));
+    const randomCrop = () => crops[Math.floor(r() * crops.length)];
     // grow while a new field still has time to pay for itself, then save for winter
     const growing = policy === 'greedy' || days - v.day + 1 > SAVE_DAYS;
     shop(v, policy === 'careless' ? randomCrop : bestCrop, () => growing, r, policy === 'careless');
   }
   return worth(v);
+}
+
+/** After a won season, a bot takes a card: careful/greedy the first offered, others a random one. */
+export function botCard(v: Village, policy: Policy) {
+  const offer = cardOffer(v);
+  if (offer.length) takeCard(v, policy === 'careful' || policy === 'greedy' ? offer[0] : offer[Math.floor(rng(v.seed + v.season)() * offer.length)]);
 }
 
 /** Share of villages (seeds 1..n) where a policy can pay the fox `store` coins. */

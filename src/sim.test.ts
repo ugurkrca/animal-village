@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { survivalRate } from './bots';
-import { awayBonus, build, clearLand, hire, hireCost, MAX_FARMERS, dailySeed, endDay, fieldCost, landCost, makeVillage, runDay, seasonOver, sellField, sellValue, rescueValue, cravings, CRAVE_BONUS, worth, foxPaid, nextSeason, FOX, shedStock, buyGadget, moveGadget, sellGadget, GADGETS, CROPS, type Gadget, type Crop } from './sim';
+import { awayBonus, build, clearLand, hire, hireCost, MAX_FARMERS, dailySeed, endDay, fieldCost, landCost, makeVillage, runDay, seasonOver, sellField, sellValue, rescueValue, cravings, CRAVE_BONUS, worth, foxPaid, nextSeason, FOX, shedStock, buyGadget, moveGadget, sellGadget, GADGETS, CROPS, CARDS, cardOffer, takeCard, cropsOf, canPlace, type Gadget, type Crop, type Assignment } from './sim';
 
 /** A village with two farmers (corn and apple fields, a second farmer hired), store emptied again. */
 function twoFarmers(seed: number) {
@@ -160,6 +160,60 @@ describe('village', () => {
     expect(day('trough', crop('likes')).eaten).toBe(3); // eats from the trough: a flat 3
     expect(day('beehive', crop('wontEat')).produced).toBeLessThan(steady.produced); // its own field works half
     expect(day('beehive', crop('wontEat'), 1).produced).toBeGreaterThan(steady.produced); // the field beside it: +25%
+  });
+
+  it('cards after a won season: 3 offered, a new animal or crop, each with its twist', () => {
+    const v = makeVillage(6);
+    expect(cardOffer(v)).toEqual([]); // not before the fox is paid
+    v.day = 16; v.coins = v.foxPrice;
+    const offer = cardOffer(v);
+    expect(offer).toHaveLength(3);
+    expect(cardOffer(v)).toEqual(offer); // same village, same season: same offer
+    const packed = structuredClone(v);
+    while (packed.animals.length < MAX_FARMERS) { packed.coins += 1000; hire(packed); }
+    packed.coins = packed.foxPrice;
+    expect(cardOffer(packed).every((c) => ['pumpkin', 'strawberry', 'wheat'].includes(c))).toBe(true); // a full barn: crop cards only
+    expect(takeCard(v, CARDS.find((c) => !offer.includes(c))!)).toBe(false); // only what's offered
+
+    // every card, taken one by one (each season offers 3 of what's left)
+    const w = makeVillage(6);
+    for (let s = 0; cardOffer(Object.assign(w, { day: 16, coins: w.foxPrice })).length; s++) {
+      expect(takeCard(w, cardOffer(w)[0])).toBe(true);
+      expect(nextSeason(w)).toBe(true);
+    }
+    expect([...w.cards!].sort()).toEqual([...CARDS].sort());
+    expect(cropsOf(w)).toHaveLength(7);
+    const of = (sp: string) => w.animals.find((a) => a.species === sp)!;
+    const goat = of('goat');
+    expect(goat.rival).toBe(-1); // a goat has no rival...
+    expect(w.animals.some((a) => a.rival === goat.id)).toBe(false);
+    const stranger = w.animals.find((a) => a.id !== goat.friend && a !== goat && a.species !== 'rabbit')!;
+    w.event = null; w.day = 1;
+    const shared = runDay(w, { [goat.id]: 0, [stranger.id]: 0 })[0].workers;
+    expect(shared.every((x) => x.withFriend)).toBe(true); // ...and everyone's friend: both get the friend bonus
+    expect(of('rabbit').tastes.carrot).toBe('likes'); // a rabbit always snacks on carrots
+    for (const a of w.animals) expect([a.tastes.strawberry, a.tastes.wheat]).toEqual(['likes', 'wontEat']);
+
+    // the rabbit fits on a full field as an extra, one per field
+    const pair = w.animals.filter((a) => a.species !== 'rabbit').slice(0, 2), rabbit = of('rabbit');
+    const full: Assignment = { [pair[0].id]: 0, [pair[1].id]: 0 };
+    expect(canPlace(w, full, rabbit.id, 0)).toBe(true);
+    expect(canPlace(w, { ...full, [rabbit.id]: 0 }, w.animals.find((a) => !pair.includes(a) && a !== rabbit)!.id, 0)).toBe(false);
+
+    // the donkey: x2 on yesterday's field, x0.5 moved to another
+    w.event = null; w.day = 1; w.gadgets = {};
+    w.plots[0] = { kind: 'field', crop: 'wheat' }; w.plots[1] = { kind: 'field', crop: 'wheat' };
+    const donkey = of('donkey'), out = (last: number | null) => { donkey.last = last; return runDay(w, { [donkey.id]: 0 })[0].workers[0].out; };
+    expect(out(0)).toBe(out(null) * 2);
+    expect(out(1)).toBe(Math.round(out(null) / 2));
+
+    // pumpkins: nothing for 2 days of work, then x4 (a third more than 3 normal days)
+    w.plots[0] = { kind: 'field', crop: 'pumpkin' }; w.plots[1] = { kind: 'field', crop: 'corn' };
+    donkey.tastes.corn = donkey.tastes.pumpkin; donkey.last = null;
+    const normal = runDay(w, { [donkey.id]: 1 }).find((f) => f.plot === 1)!.net; // a normal day's work, same taste
+    const days = [0, 1, 2].map(() => { const r = endDay(w, { [donkey.id]: 0 }).find((f) => f.plot === 0)!; donkey.last = null; return r.net; });
+    expect(days.slice(0, 2)).toEqual([0, 0]);
+    expect(days[2]).toBe(normal * 4); // eaten x4 too: a flat third more than 3 normal days
   });
 
   it('the fox collects at the end of a season and comes back next season for more', () => {

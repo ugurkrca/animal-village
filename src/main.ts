@@ -2,13 +2,13 @@
 import { ARRIVAL_LINE, LINES } from './lines';
 import { duckMusic, musicOff, muted, play, playInOrder, setMusicOff, setMuted, stopScene, unlock, type Sound } from './sfx';
 import {
-  CROPS, FOX, MAX_FARMERS, SEASON_DAYS, awayBonus, foxPaid, nextSeason, nextFoxPrice, rescueValue, cravings, worth, buyGadget, sellGadget, gadgetRefund, moveGadget, beside, gadgetOn, owned, shedStock, GADGETS, GADGET_ORDER, GADGET_SLOTS, type Gadget, build, canPlace, hire, hireCost, clearLand, dailySeed, dayTotal, endDay, fieldCost, landCost,
+  cropsOf, cardOffer, takeCard, CARD_SPECIES, type Card, FOX, MAX_FARMERS, SEASON_DAYS, awayBonus, foxPaid, nextSeason, nextFoxPrice, rescueValue, cravings, worth, buyGadget, sellGadget, gadgetRefund, moveGadget, beside, gadgetOn, owned, shedStock, GADGETS, GADGET_ORDER, GADGET_SLOTS, type Gadget, build, canPlace, hire, hireCost, clearLand, dailySeed, dayTotal, endDay, fieldCost, landCost,
   makeVillage, rng, seasonOver, sellField, sellValue, type DayEvent,
   type Animal, type Assignment, type Crop, type FieldResult, type Taste, type Village,
 } from './sim';
 
-const CROP_NAME: Record<Crop, string> = { corn: 'corn', carrot: 'carrots', apple: 'apples', bean: 'green beans' };
-const FIELD_NAME: Record<Crop, string> = { corn: 'Corn field', carrot: 'Carrot patch', apple: 'Apple orchard', bean: 'Bean rows' };
+const CROP_NAME: Record<Crop, string> = { corn: 'corn', carrot: 'carrots', apple: 'apples', bean: 'green beans', pumpkin: 'pumpkins', strawberry: 'strawberries', wheat: 'wheat' };
+const FIELD_NAME: Record<Crop, string> = { corn: 'Corn field', carrot: 'Carrot patch', apple: 'Apple orchard', bean: 'Bean rows', pumpkin: 'Pumpkin patch', strawberry: 'Strawberry bed', wheat: 'Wheat field' };
 const TASTE_NOTE: Record<Taste, string> = { likes: 'eats it', dislikes: 'tramples', wontEat: 'safe' };
 const SAVE_KEY = 'animal-village-save';
 
@@ -65,6 +65,7 @@ function load() {
     if (s && (!urlSeed || s.v.seed === urlSeed)) {
       ({ v, assign, daily } = s);
       lastChance = !!s.lastChance;
+      if (seasonOver(v) && !lastChance) endAt = -Infinity; // reopened after the fox came: straight to the paper
       const old = v as unknown as { harvest?: number; basket?: Record<Crop, number> };
       if (v.coins == null) Object.assign(v, { coins: old.harvest ?? 0, season: 1, foxPrice: FOX.base }); // from before the fox
       if (old.basket) { v.coins += Object.values(old.basket).reduce((a, b) => a + b, 0); delete old.basket; } // from the daily-truck days: crops are the money now
@@ -193,7 +194,7 @@ const gadgetChip = (g: Gadget) => `<button class="gadget" data-gadget="${g}" ari
 
 /** The barn is where farmers are hired: an unknown animal each time. */
 function hireHere() {
-  if (v.animals.length >= MAX_FARMERS) { bubble = 'The barn is full. No more room for farmers.'; return; }
+  if (v.animals.length >= MAX_FARMERS) { bubble = `The barn is full: ${MAX_FARMERS} farmers. No room for more, not even from a card.`; return; }
   const cost = hireCost(v), a = hire(v);
   if (!a) { bubble = `Hiring a farmer costs ${cost} crops.`; return; }
   play('coins');
@@ -213,7 +214,7 @@ let placed: { id: number; at: number } | null = null; // the animal just put on 
 const PLACED_EMOTE = 2.5;
 
 const notes = (a: Animal) =>
-  CROPS.filter((c) => known.has(`${a.id}:${c}`)).map((c) => `${c} ${TASTE_NOTE[a.tastes[c]]}`).join(' · ') || 'nothing known yet';
+  cropsOf(v).filter((c) => known.has(`${a.id}:${c}`)).map((c) => `${c} ${TASTE_NOTE[a.tastes[c]]}`).join(' · ') || 'nothing known yet';
 
 function chip(a: Animal) {
   const plot = assign[a.id];
@@ -281,12 +282,40 @@ function fox() {
 const KOI_LAP = 16;
 const koi = () => `<div class="pond"><button class="koi" data-act="koi" aria-label="A koi fish" style="animation-delay:-${(performance.now() / 1000 % KOI_LAP).toFixed(2)}s,0s"></button></div>`;
 
+/** Grandpa's shed tray in the bottom panel: one box per slot, holding gadgets not on a field. Drag up onto a field, or back down to take one off. */
+function tray() {
+  if (!owned(v).length || show || over() || lastChance) return '';
+  const waiting = owned(v).filter((g) => v.gadgets![g] == null);
+  return `<div class="shelf" data-shelf aria-label="Grandpa's shed">${Array.from({ length: GADGET_SLOTS }, (_, i) =>
+    `<span class="slot">${waiting[i] ? gadgetChip(waiting[i]) : ''}</span>`).join('')}</div>`;
+}
+
+/** A card's upside and catch, as short tags. */
+const CARD_TAG: Record<Card, [string, string, string]> = {
+  goat: ['Goat', 'Everyone\'s friend', 'No rivals either'],
+  donkey: ['Donkey', 'Same field ×2', 'Moved ×0.5'],
+  rabbit: ['Rabbit', 'Fits as a 3rd', 'Loves carrots'],
+  pumpkin: ['Pumpkin', '×4 every 3rd day', 'Nothing between'],
+  strawberry: ['Strawberry', 'Grows ×1.2', 'Everyone snacks'],
+  wheat: ['Wheat', 'Nobody snacks or stomps', 'Grows ×0.8'],
+};
+/** After a won season: pick 1 of 3 cards for the next one (taking it starts the season). */
+function cards() {
+  const foxNow = nextFoxPrice(v);
+  return `<div class="cards"><b>Pick one for next season</b><div class="card-row">${cardOffer(v).map((c) => {
+    const w = structuredClone(v);
+    takeCard(w, c);
+    const more = nextFoxPrice(w) - foxNow, animal = (CARD_SPECIES as readonly string[]).includes(c);
+    const pic = animal ? `<span class="card-pic" style="background-image:url(sprites/${c}.png)"></span>` : `<span class="card-pic crop" style="background-image:url(sprites/crops/${c}-mature.png)"></span>`;
+    return `<button class="card" data-card="${c}">${pic}<b>${CARD_TAG[c][0]}</b><span class="up">${CARD_TAG[c][1]}</span>${CARD_TAG[c][2] ? `<span class="down">${CARD_TAG[c][2]}</span>` : ''}${more > 0 ? `<span class="down">Fox +${more}</span>` : ''}</button>`;
+  }).join('')}</div></div>`;
+}
+
 function elders() {
   const mood = elderMood();
   const row = (who: 'grandma' | 'grandpa') => talking === who ? 1 : mood === 'cheer' ? 4 : mood === 'worried' ? 3 : 2;
   return `<div class="elders">${(['grandma', 'grandpa'] as const).map((who) =>
-    `<button class="elder" data-elder="${who}" aria-label="${who}"><span data-row="${row(who)}" style="background-image:url(sprites/${who}.png);--row:${row(who)};animation-delay:-${who === 'grandpa' ? 0.7 : 0}s"></span></button>`).join('')}
-    <div class="shelf" data-shelf>${owned(v).filter((g) => v.gadgets![g] == null).map(gadgetChip).join('')}</div></div>`;
+    `<button class="elder" data-elder="${who}" aria-label="${who}"><span data-row="${row(who)}" style="background-image:url(sprites/${who}.png);--row:${row(who)};animation-delay:-${who === 'grandpa' ? 0.7 : 0}s"></span></button>`).join('')}</div>`;
 }
 
 /** The end of the season as the front page of the local paper (after the fox has had his moment). */
@@ -301,7 +330,7 @@ function newspaper(actions: string) {
     <div class="cols">
       <p><b>Farmhand of the season:</b> ${made[best] ? `${star.name} the ${star.species}, with ${made[best]} crops grown.` : 'nobody lifted a hoof.'}</p>
       <p><b>Market report:</b> the old truck carried ${worth(v)} crops to town.</p>
-      <p>${won ? `<b>The fox's next demand:</b> ${nextFoxPrice(v)} coins. "And not a coin less!"` : `<b>The tally:</b> ${worth(v)} of the ${v.foxPrice} coins needed.`}</p>
+      <p>${won ? `<b>The fox's next demand:</b> ${nextFoxPrice(v)} crops. "And not a single bean less!"` : `<b>The tally:</b> ${worth(v)} of the ${v.foxPrice} crops needed.`}</p>
     </div>
     ${actions}
   </article></div>`;
@@ -334,7 +363,7 @@ function plotHtml(plot: number) {
   const hive = menu === GADGET_MENU && menuGadget === 'beehive' ? v.gadgets?.beehive : null; // tapped: light up the fields it helps
   const buzz = hive != null && beside(hive, plot) ? 'buzz' : '';
   return `<div class="field ${selected !== null ? 'target' : ''} ${rain} ${ripe} ${buzz}" data-plot="${plot}" style="--r1:${rows[0]};--r2:${rows[1]};--r3:${rows[2]};--r4:${rows[3]}">
-    <span class="tag">${FIELD_NAME[p.crop]}</span>${gadgetOn(v, plot) ? gadgetChip(gadgetOn(v, plot)!) : ''}<div class="crew">${here.map(chip).join('')}</div></div>`;
+    <span class="tag">${FIELD_NAME[p.crop]}${p.crop === 'pumpkin' ? ` ${'●'.repeat((p.grown ?? 0) % 3)}${'○'.repeat(3 - (p.grown ?? 0) % 3)}` : ''}</span>${gadgetOn(v, plot) ? gadgetChip(gadgetOn(v, plot)!) : ''}<div class="crew">${here.map(chip).join('')}</div></div>`;
 }
 
 /** What the barn says when everyone is out working: a different line each day. */
@@ -378,7 +407,7 @@ function render() {
     ? `<div class="menu"><button data-give="${menuGadget}">Sell back for ${gadgetRefund(menuGadget)}</button><button data-act="cancel">Keep it</button></div>`
     : v.plots[menu].kind === 'field'
     ? `<div class="menu"><button data-act="sell">Sell for ${sellValue(v)}</button><button data-act="cancel">Keep it</button></div>`
-    : `<div class="menu">${CROPS.map((c) =>
+    : `<div class="menu">${cropsOf(v).map((c) =>
     `<button data-build="${c}" ${v.coins < cost ? 'disabled' : ''}>${FIELD_NAME[c]} (${cost})</button>`).join('')}
     <button data-act="cancel">Cancel</button></div>`;
   const event = v.event && !done && !show
@@ -389,12 +418,12 @@ function render() {
     ? (show.phase === 3 && show.left.size ? '' : `<button class="big skip" data-act="skip">Tap to skip</button>`)
     : done
     ? paper ? '' : since(endAt) < TRUCK_DRIVE ? `<div class="report"><b>Day ${SEASON_DAYS}!</b> The truck takes all ${worth(v)} crops to town. Beep beep!</div>` : `<div class="report">${foxPaid(v)
-        ? `<b>The truck brings back ${worth(v)} coins. The fox counts ${v.foxPrice} and stamps his foot.</b> "I'll get you next season!" The farm is saved, with ${worth(v) - v.foxPrice} to spare!`
-        : `<b>The fox rubs his hands and takes the keys.</b> The truck brought back ${worth(v)} of the ${v.foxPrice} coins he wanted.`}${best != null ? ` Your best today: ${best >= 0 ? `${best} to spare` : 'not saved yet'}.` : ''}</div>`
+        ? `<b>The truck brings back ${worth(v)} crops' worth. The fox counts ${v.foxPrice} and stamps his foot.</b> "I'll get you next season!" The farm is saved, with ${worth(v) - v.foxPrice} to spare!`
+        : `<b>The fox rubs his hands and takes the keys.</b> The truck brought back ${worth(v)} of the ${v.foxPrice} crops he wanted.`}${best != null ? ` Your best today: ${best >= 0 ? `${best} to spare` : 'not saved yet'}.` : ''}</div>`
     : lastChance ? `<button class="big" data-act="send">Send the truck: ${worth(v)}/${v.foxPrice}</button>`
     : `<button class="big" data-act="end">End day ${v.day}</button>`;
-  const actions = `<div class="end-actions">${daily ? '<button class="big" data-act="share">Share</button>' : ''}
-       ${foxPaid(v) && !daily ? '<button class="big" data-act="next">Next season</button>' : ''}
+  const actions = `${foxPaid(v) && !daily && cardOffer(v).length ? cards() : ''}<div class="end-actions">${daily ? '<button class="big" data-act="share">Share</button>' : ''}
+       ${foxPaid(v) && !daily && !cardOffer(v).length ? '<button class="big" data-act="next">Next season</button>' : ''}
        <button class="big" data-act="same">Same village</button><button class="big" data-act="new">New village</button></div>`;
   const shownDay = Math.min(show || done ? v.day - 1 : v.day, SEASON_DAYS);
   const crops = show && show.phase < 4 ? `<span class="count">${show.before}</span>` : `${v.coins}`; // counts up at harvest, stays up at night
@@ -404,9 +433,9 @@ function render() {
   document.getElementById('app')!.innerHTML = `
     <div class="farm"><div class="fence"></div>
       <div class="fields">${v.plots.map((_, i) => plotHtml(i)).join('')}</div>
-      <div class="barn" data-barn><button class="barn-art" data-act="hire" aria-label="Hire a farmer for ${hireCost(v)} crops">${done ? '' : `<span class="sign">${v.animals.length >= MAX_FARMERS ? 'Full' : `+ Hire ${hireCost(v)}`}</span>`}</button><div class="crew">${barn}</div></div>
+      <div class="barn" data-barn><button class="barn-art" data-act="hire" aria-label="Hire a farmer for ${hireCost(v)} crops">${done ? '' : `<span class="sign">${v.animals.length >= MAX_FARMERS ? `Full ${v.animals.length}/${MAX_FARMERS}` : `+ Hire ${hireCost(v)}`}</span>`}</button><div class="crew">${barn}</div></div>
       ${elders()}${truck()}${fox()}${koi()}</div>
-    ${paper ? newspaper(actions) : `<div class="dock">${buildMenu}${(done && !show) || !bubble ? '' : `<div class="bubble">${bubble}</div>`}${end}</div>`}
+    ${paper ? newspaper(actions) : `<div class="dock">${tray()}${buildMenu}${(done && !show) || !bubble ? '' : `<div class="bubble">${bubble}</div>`}${end}</div>`}
     ${done || show ? '' : `<div class="links">${daily === today() ? '' : '<button class="link" data-act="daily">Play today\'s village</button>'}
       <button class="link" data-act="new">Start a new village</button>
       <button class="link" data-act="story">Story</button>
@@ -647,7 +676,7 @@ document.addEventListener('pointermove', (e) => {
     play(drag.gadget ? 'tap' : v.animals[drag.id].species, { volume: 0.7 });
   }
   drag.ghost.style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 44}px)`;
-  const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(drag.gadget ? '[data-plot], [data-shelf], .elders' : '[data-plot], [data-barn]') ?? null;
+  const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(drag.gadget ? '[data-plot], [data-shelf]' : '[data-plot], [data-barn]') ?? null;
   if (under !== drag.over) {
     drag.over?.classList.remove('hover');
     under?.classList.add('hover');
@@ -731,6 +760,12 @@ document.addEventListener('click', (e) => {
     talkTimer = window.setTimeout(() => { talking = null; render(); }, 1800);
     return render();
   }
+  const card = el.closest<HTMLElement>('[data-card]')?.dataset.card as Card | undefined;
+  if (card && takeCard(v, card) && nextSeason(v)) {
+    play('build');
+    bubble = `<b>Season ${v.season}.</b> The fox will be back on day ${SEASON_DAYS}, and this time he wants <b>${v.foxPrice}</b>.`;
+    save(); return render();
+  }
   if (act === 'next' && nextSeason(v)) {
     play('build');
     bubble = `<b>Season ${v.season}.</b> The fox will be back on day ${SEASON_DAYS}, and this time he wants <b>${v.foxPrice}</b>.`;
@@ -755,7 +790,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'sell') sellHere();
   else if (act === 'hire') { // holding an animal: tapping the barn sends it home; otherwise offer to hire
     if (selected !== null) place(selected, null);
-    else { menu = HIRE_MENU; play('tap'); bubble = v.animals.length >= MAX_FARMERS ? 'The barn is full. No more room for farmers.' : `Hire a new farmer for <b>${hireCost(v)}</b>? You won't know what they like until you try.`; }
+    else { menu = HIRE_MENU; play('tap'); bubble = v.animals.length >= MAX_FARMERS ? `The barn is full: ${MAX_FARMERS} farmers. No room for more, not even from a card.` : `Hire a new farmer for <b>${hireCost(v)}</b>? You won't know what they like until you try.`; }
   }
   else if (act === 'hire-yes') { menu = null; hireHere(); }
   else if (buy) {

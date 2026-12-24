@@ -270,3 +270,66 @@ no gradients, no texture. Do not use cyan anywhere in the icons.
 DO NOT: no text, no letters, no numbers, no cyan inside the icons, no
 anti-aliasing, no blur, no extra icons.
 ```
+
+## New animals (pick 1 of 3 cards): goat, donkey, rabbit
+
+Attach art/source/pig.png and art/source/sheep.png (same layout and style). One prompt per animal: replace the CHARACTER block.
+Cleaned like the pig: 4 x 6 cells, 48px frames.
+
+```
+Create a pixel-art SPRITE SHEET of one farm animal for a cozy top-down
+farming game. Match the attached pig and sheep sheets EXACTLY: the same
+layout, the same chunky pixel size, the same dark brown outline (#3B2F22),
+the same warm soft colours with flat 2-3 tone shading, the same cute
+chunky proportions (big head, small round body), the same red bandana
+around the neck, and the same size in its cell as the pig.
+
+CHARACTER: <see below>
+
+LAYOUT: exactly like the attached sheets: 4 columns x 6 rows of equal
+square cells on a flat, plain cyan (#00FFFF) background, feet on the same
+line in every cell (except row 6, which hops).
+Row 1: idle, 4 frames of gentle breathing, facing the viewer.
+Row 2: walking, 4 frames, facing right.
+Row 3: working in a field, 4 frames (digging / pulling at plants).
+Row 4: happily eating a crop, 4 frames, cheeks full.
+Row 5: grumpy, 4 frames of stomping, a cross frown.
+Row 6: happy, 4 frames of a joyful hop.
+
+DO NOT: no text, no crops or ground drawn in the cells, no shadows on the
+background, no anti-aliasing or blur, nothing touching the cell edges, no
+other animals, no cyan anywhere on the animal.
+```
+
+CHARACTER blocks:
+- Goat: `A small, friendly white goat with a cream belly, tiny curved grey horns, floppy ears, a little chin beard and a cheeky grin. It looks like it would eat anything.`
+- Donkey: `A small, sturdy grey donkey with a pale muzzle and belly, very long upright ears, a short dark mane and a tufted tail. Half-closed, stubborn, sleepy eyes and a slightly sulky mouth.`
+- Rabbit: `A small, round, fluffy light-brown rabbit with a white belly and fluffy white tail, long upright ears (one slightly floppy) and a twitchy pink nose. It is SMALLER than the pig: about two thirds of its height in the cell, feet on the same line.`
+
+## New crops (pick 1 of 3 cards): pumpkin, strawberry, wheat
+
+Attach art/source/crops-stages.png (same layout and style). Cleaned like it: 3 x 3 cells, 32px.
+
+```
+Create a pixel-art SPRITE SHEET of 3 crops for a cozy top-down farming
+game. Match the attached crop sheet EXACTLY: the same layout (single
+plants, one per cell), the same chunky pixel size, the same dark brown
+outline (#3B2F22), the same warm soft colours, the same plant size and a
+small mound of soil at the base of every plant.
+
+LAYOUT: 3 columns x 3 rows of equal square cells on a flat, plain cyan
+(#00FFFF) background. Columns, left to right: sprout, growing, ripe.
+Each plant sits at the bottom centre of its cell.
+Row 1: PUMPKIN: a small curly vine sprout; a leafy vine with a tiny green
+       pumpkin; a big round bright orange pumpkin with a curly stem and
+       leaves.
+Row 2: STRAWBERRY: a tiny three-leaf sprout; a bushy plant with white
+       flowers and small green berries; the bush full of shiny red
+       strawberries with seeds.
+Row 3: WHEAT: a few thin green blades; tall green stalks with young
+       green ears; tall golden stalks with full heavy golden ears.
+
+DO NOT: no text, no labels, no ground beyond the small soil mound, no
+shadows on the background, no anti-aliasing or blur, nothing touching
+the cell edges, no cyan in the plants.
+```

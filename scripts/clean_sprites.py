@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 SRC, OUT = Path('art/source'), Path('public/sprites')
-ANIMALS = ['pig', 'cow', 'horse', 'sheep']
+ANIMALS = ['pig', 'cow', 'horse', 'sheep', 'goat', 'donkey', 'rabbit']
 CROPS = ['corn', 'carrot', 'apple', 'bean']
 STAGES = ['sprout', 'growing', 'mature', 'eaten', 'trampled']
 TERRAIN = ['grass', 'overgrown', 'cleared', 'tilled', 'path', 'fence', 'basket', 'lock']
@@ -148,7 +148,7 @@ def main():
     save(reduce_palette(redraw_outline(to_art_pixels(SRC / 'barn.png', 1, 1, 64)), 24), OUT / 'barn.png')
 
     # winter clothes for the season's end: row 1 idle, row 2 happy hop (same frames as the main sheets)
-    for name in ANIMALS:
+    for name in ANIMALS[:4]:  # the card animals (goat, donkey, rabbit) have no winter sheets: the game doesn't use them
         sheet = reduce_palette(redraw_outline(drop_crumbs(to_art_pixels(SRC / f'{name}-winter.png', 4, 2, FRAME))), 32)
         save(snap_feet(sheet, range(1)), OUT / f'{name}-winter.png')
 
@@ -170,18 +170,21 @@ def main():
     save(farm_map(SRC / 'farm-map.png'), OUT / 'terrain' / 'farm.png')
     for name, tile in crop_stages(SRC / 'crops-stages.png').items():
         save(tile, OUT / 'crops' / f'{name}.png')
+    # the card crops (pick 1 of 3 after a won season): pumpkin, strawberry, wheat
+    for name, tile in crop_stages(SRC / 'crops-cards.png', crops=('pumpkin', 'strawberry', 'wheat')).items():
+        save(tile, OUT / 'crops' / f'{name}.png')
 
     # the sky's two faces: row 1 breathing, row 2 sun peeks over its shades / moon yawns
     for name in ('sun', 'moon'):
         save(reduce_palette(redraw_outline(drop_crumbs(to_art_pixels(SRC / f'{name}.png', 4, 2, 64))), 24), OUT / f'{name}.png')
 
 
-def crop_stages(path: Path, cell: int = 32) -> dict:
+def crop_stages(path: Path, cell: int = 32, crops: tuple = ('corn', 'carrot', 'apple', 'bean')) -> dict:
     """3 stages x 4 crops of single plants -> one 32px row tile per crop and stage (plant bottom-centred, soil on the bottom edge).
     eaten = the growing plant (fruit picked off); trampled = the ripe plant squashed flat."""
-    a = drop_crumbs(reduce_palette(to_art_pixels(path, 3, 4, cell), 24))
+    a = drop_crumbs(reduce_palette(to_art_pixels(path, 3, len(crops), cell), 24))
     tiles = {}
-    for r, crop in enumerate(['corn', 'carrot', 'apple', 'bean']):
+    for r, crop in enumerate(crops):
         for c, stage in enumerate(['sprout', 'growing', 'mature']):
             p = a[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell]
             ys, xs = np.nonzero(p[..., 3])

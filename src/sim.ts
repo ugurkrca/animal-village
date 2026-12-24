@@ -1,14 +1,22 @@
 // Pure rules: no DOM. A village is plain JSON and fully determined by its seed and your choices.
 
-export const CROPS = ['corn', 'carrot', 'apple', 'bean'] as const;
-export type Crop = (typeof CROPS)[number];
+export const CROPS = ['corn', 'carrot', 'apple', 'bean'] as const; // every farm grows these
+export const CARD_CROPS = ['pumpkin', 'strawberry', 'wheat'] as const; // unlocked by a card after a won season
+export type Crop = (typeof CROPS)[number] | (typeof CARD_CROPS)[number];
 export const SPECIES = ['pig', 'sheep', 'horse', 'cow'] as const;
-export type Species = (typeof SPECIES)[number];
+export const CARD_SPECIES = ['goat', 'donkey', 'rabbit'] as const;
+export type Species = (typeof SPECIES)[number] | (typeof CARD_SPECIES)[number];
+/** A card offered after a won season: a new animal joins the barn, or a new crop can be built. */
+export type Card = (typeof CARD_SPECIES)[number] | (typeof CARD_CROPS)[number];
+export const CARDS: readonly Card[] = [...CARD_SPECIES, ...CARD_CROPS];
 export type Taste = 'likes' | 'dislikes' | 'wontEat';
 
 /** A species' usual favourite: a hint, not a rule. */
-export const FAVORITE: Record<Species, Crop> = { pig: 'corn', sheep: 'bean', horse: 'apple', cow: 'carrot' };
-const LOVER: Record<Crop, Species> = { corn: 'pig', bean: 'sheep', apple: 'horse', carrot: 'cow' };
+export const FAVORITE: Record<Species, Crop> = { pig: 'corn', sheep: 'bean', horse: 'apple', cow: 'carrot', goat: 'apple', donkey: 'carrot', rabbit: 'carrot' };
+const LOVER: Record<Crop, Species> = { corn: 'pig', bean: 'sheep', apple: 'horse', carrot: 'cow', pumpkin: 'pig', strawberry: 'sheep', wheat: 'horse' };
+const PUMPKIN_EVERY = 3, PUMPKIN_PAY = 4; // a pumpkin field pays x4 on every 3rd day it's worked, nothing before: a third more than 3 normal days, for the wait
+const STRAWBERRY_GROWTH = 1.2, WHEAT_GROWTH = 0.8; // x1.5 made strawberries an auto-pick (a lover nets 21 vs 10-12)
+const DONKEY_SAME = 2, DONKEY_MOVED = 0.5; // a donkey on yesterday's field works double; moved to another, half
 
 export const PLOTS = 9;
 export const START_OPEN = 3; // plot 0 starts as a corn field, the next two are cleared land
@@ -34,9 +42,11 @@ export interface Animal {
   hints: Record<Crop, boolean>;
   friend: number; // -1: none yet
   rival: number;
+  /** The field it worked yesterday (the donkey cares). */
+  last?: number | null;
 }
 
-export type Plot = { kind: 'locked' } | { kind: 'empty' } | { kind: 'field'; crop: Crop };
+export type Plot = { kind: 'locked' } | { kind: 'empty' } | { kind: 'field'; crop: Crop; /** pumpkins: days worked so far */ grown?: number };
 
 export interface Village {
   seed: number;
@@ -53,6 +63,8 @@ export interface Village {
   built: number; // fields built so far (prices rise with it)
   cleared: number; // plots of land cleared so far
   hired?: number; // farmers hired so far (prices rise with it; missing in old saves = 0)
+  /** Cards taken after won seasons: new animals that may arrive, new crops that can be built. */
+  cards?: Card[];
   /** Today's event, announced in the morning so you can plan around it (missing: a normal day). */
   event?: DayEvent | null;
 }
@@ -150,10 +162,12 @@ function rollTaste(r: () => number, favorite: boolean): Taste {
 }
 
 /** A newcomer drawn in by a field of `crop`. Each arrival has its own random stream, so the order of builds shapes who comes. */
-function arrive(v: Village, crop: Crop): Animal {
+function arrive(v: Village, crop: Crop, only?: Species): Animal {
   const id = v.animals.length;
   const r = rng(v.seed * 7919 + id);
-  const species = r() < ARRIVAL_LOVES_CROP ? LOVER[crop] : pick(SPECIES, r);
+  const pool = [...SPECIES, ...CARD_SPECIES.filter((s) => v.cards?.includes(s))];
+  const roll = r() < ARRIVAL_LOVES_CROP ? LOVER[crop] : pick(pool, r); // drawn either way, so old villages stay the same
+  const species = only ?? roll;
   const tastes = {} as Record<Crop, Taste>;
   const hints = {} as Record<Crop, boolean>;
   for (const c of CROPS) {
@@ -163,14 +177,16 @@ function arrive(v: Village, crop: Crop): Animal {
   const used = new Set(v.animals.map((a) => a.name));
   const free = NAMES.filter((n) => !used.has(n));
   const a: Animal = { id, name: free.length ? pick(free, r) : `Critter ${id}`, species, tastes, hints, friend: -1, rival: -1 };
+  for (const c of CARD_CROPS) if (v.cards?.includes(c)) learnCrop(v, a, c);
+  fixTastes(a);
   // pair with someone still waiting for a friend / a rival (never the same one)
   const lonely = v.animals.filter((b) => b.friend === -1);
   if (lonely.length) {
     const b = pick(lonely, r);
     a.friend = b.id; b.friend = id;
   }
-  const calm = v.animals.filter((b) => b.rival === -1 && b.id !== a.friend);
-  if (calm.length) {
+  const calm = v.animals.filter((b) => b.rival === -1 && b.id !== a.friend && b.species !== 'goat');
+  if (calm.length && species !== 'goat') { // a goat has no rival
     const b = pick(calm, r);
     a.rival = b.id; b.rival = id;
   }
@@ -208,12 +224,43 @@ export function nextFoxPrice(v: Village): number {
 }
 
 /** After a paid season: the fox takes his coins and comes back next season for more, more still if the farm grew. */
+/** Its taste for a card crop: strawberries everyone loves, wheat nobody minds, pumpkins it's down to the animal. */
+function learnCrop(v: Village, a: Animal, c: Crop) {
+  const r = rng(v.seed * 4241 + a.id * 31 + CARD_CROPS.indexOf(c as never));
+  a.tastes[c] = c === 'strawberry' ? 'likes' : c === 'wheat' ? 'wontEat' : rollTaste(r, false);
+  a.hints[c] = r() < HINT_CHANCE;
+  fixTastes(a);
+}
+/** The rabbit's trait shows in its tastes: it always snacks on carrots. */
+function fixTastes(a: Animal) {
+  if (a.species === 'rabbit') a.tastes.carrot = 'likes';
+}
+/** The crops this farm can build. */
+export const cropsOf = (v: Village): Crop[] => [...CROPS, ...CARD_CROPS.filter((c) => v.cards?.includes(c))];
+/** After a won season: up to 3 cards not taken yet (same village and season: same offer). */
+export function cardOffer(v: Village): Card[] {
+  if (!seasonOver(v) || !foxPaid(v)) return [];
+  const full = v.animals.length >= MAX_FARMERS; // a full barn: only crop cards
+  const r = rng(v.seed * 2953 + v.season * 811), pool = CARDS.filter((c) => !v.cards?.includes(c) && !(full && (CARD_SPECIES as readonly string[]).includes(c))), out: Card[] = [];
+  while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  return out;
+}
+/** Takes an offered card: a new animal joins the barn now (and may arrive again when hiring), or a new crop can be built. */
+export function takeCard(v: Village, card: Card): boolean {
+  if (!cardOffer(v).includes(card)) return false;
+  v.cards = [...(v.cards ?? []), card];
+  if ((CARD_SPECIES as readonly string[]).includes(card)) arrive(v, 'corn', card as Species);
+  else for (const a of v.animals) learnCrop(v, a, card as Crop);
+  return true;
+}
+
 export function nextSeason(v: Village): boolean {
   if (!seasonOver(v) || !foxPaid(v)) return false;
   v.coins -= v.foxPrice;
   v.foxPrice = nextFoxPrice(v);
   v.season++;
   v.made = [];
+  for (const a of v.animals) a.last = null; // a new season: the donkey starts fresh
   v.day = 1;
   v.event = null;
   return true;
@@ -304,7 +351,9 @@ export function clearLand(v: Village, plot: number): boolean {
 
 export function canPlace(v: Village, assign: Assignment, id: number, plot: number): boolean {
   if (v.plots[plot]?.kind !== 'field') return false;
-  return v.animals.filter((a) => a.id !== id && assign[a.id] === plot).length < FIELD_CAP;
+  const others = v.animals.filter((a) => a.id !== id && assign[a.id] === plot);
+  if (v.animals[id]?.species === 'rabbit') return !others.some((a) => a.species === 'rabbit'); // tiny: fits as an extra, one per field
+  return others.filter((a) => a.species !== 'rabbit').length < FIELD_CAP;
 }
 
 export function runDay(v: Village, assign: Assignment): FieldResult[] {
@@ -320,10 +369,14 @@ export function runDay(v: Village, assign: Assignment): FieldResult[] {
     let fed = false; // the trough fed someone today
     for (const id of here) {
       const a = v.animals[id];
-      const withFriend = here.has(a.friend), withRival = here.has(a.rival);
+      const goat = [...here].some((id2) => id2 !== id && v.animals[id2].species === 'goat'); // the goat is everyone's friend
+      const withFriend = here.has(a.friend) || goat || (a.species === 'goat' && here.size > 1), withRival = here.has(a.rival);
       let made = BASE * OUTPUT[a.tastes[crop]];
       if (withFriend) made *= ev?.kind === 'festival' ? FESTIVAL_FRIEND_BONUS : FRIEND_BONUS;
       if (withRival) made *= RIVAL_PENALTY;
+      if (crop === 'strawberry') made *= STRAWBERRY_GROWTH;
+      if (crop === 'wheat') made *= WHEAT_GROWTH;
+      if (a.species === 'donkey' && a.last != null) made *= a.last === plot ? DONKEY_SAME : DONKEY_MOVED;
       const rain = ev?.kind === 'rain' && ev.crop === crop;
       if (rain || g === 'sprinkler') made *= 2; // a sprinkler on a rainy field: still just double
       const craved = crave[id] === crop;
@@ -343,6 +396,12 @@ export function runDay(v: Village, assign: Assignment): FieldResult[] {
       workers.push({ id, out: Math.round(made), ate, withFriend, withRival, craved });
     }
     if (fed) eaten += TROUGH_FEED;
+    if (crop === 'pumpkin' && here.size) { // nothing until every 3rd day of work, then everything x4: a flat third more for the wait
+      const pay = ((p.grown ?? 0) + 1) % PUMPKIN_EVERY === 0, k = pay ? PUMPKIN_PAY : 0;
+      for (const w of workers) { w.out *= k; w.ate *= k; }
+      produced *= k;
+      eaten *= k;
+    }
     produced = Math.round(produced);
     eaten = Math.min(eaten, produced);
     out.push({ plot, crop, produced, eaten, net: produced - eaten, workers });
@@ -358,7 +417,10 @@ export function endDay(v: Village, assign: Assignment): FieldResult[] {
   for (const f of fields) {
     v.coins += f.net;
     for (const w of f.workers) (v.made ??= [])[w.id] = (v.made[w.id] ?? 0) + w.out;
+    const p = v.plots[f.plot];
+    if (p.kind === 'field' && p.crop === 'pumpkin' && f.workers.length) p.grown = (p.grown ?? 0) + 1;
   }
+  for (const a of v.animals) a.last = assign[a.id] ?? null;
   v.day++;
   v.event = v.day <= SEASON_DAYS ? rollEvent(v) : null;
   return fields;

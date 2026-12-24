@@ -52,6 +52,8 @@
     .field:nth-child(3n) { border-radius: 46% 32% 40% 38% / 32% 40% 38% 46%; }
     .field::before, .field::after { border-radius: inherit; }
     .field > .crew { margin: 0 -14px -14px; } /* animals stand on the clearing's grass ring, not squeezed inside the soil */
+    .field > .crew:has(> :nth-child(3)) { flex-wrap: nowrap; gap: 0; margin: 0 -22px -14px; } /* a rabbit as a 3rd: one row, a little squeezed */
+    .field > .crew:has(> :nth-child(3)) > .chip { margin: 0 -6px; }
     .field.locked { background: none; justify-content: center; align-items: center; box-shadow: none; } /* the map's empty clearing shows through */
     .field.target { outline: 3px dashed #ffe27a; outline-offset: -5px; }
     .lock { width: 24px; height: 24px; background: url(sprites/terrain/lock.png) 0 0 / 24px; }
@@ -312,11 +314,23 @@
     .gadget { position: absolute; left: 0; bottom: 0; z-index: 1; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; filter: drop-shadow(0 2px 0 #3b2f2255); }
     .gadget.lifted { opacity: .35; }
     .field.buzz { outline: 3px dashed #ffd23f; outline-offset: 2px; border-radius: 14px; } /* a field the beehive helps */
-    .shelf { position: absolute; right: 100%; bottom: -6px; display: flex; }
+    /* pick 1 of 3 cards after a won season */
+    .cards { text-align: center; margin: 8px 0; }
+    .card-row { display: flex; gap: 6px; margin-top: 6px; }
+    .card { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; font: inherit; font-size: 13px; border: 2px solid #3b2f22; border-radius: 8px; background: #fff9eb; cursor: pointer; box-shadow: 0 3px 0 #3b2f22; }
+    .card:active { translate: 0 2px; box-shadow: 0 1px 0 #3b2f22; }
+    .card-pic { width: 64px; height: 64px; background: 0 0 / 400% 600% no-repeat; image-rendering: pixelated; }
+    .card-pic.crop { background-size: contain; background-position: center bottom; }
+    .card .up, .card .down { font-size: 11px; line-height: 1.2; }
+    /* the rabbit is tiny */
+    .sprite[style*="sprites/rabbit.png"] { scale: .75; transform-origin: 50% 100%; }
+    .shelf { display: flex; gap: 6px; justify-content: center; margin-bottom: 6px; }
+    .shelf .slot { display: grid; place-items: center; width: 48px; height: 48px; border: 2px dashed #3b2f2266; border-radius: 8px; background: #fff9eb99; }
+    .shelf .slot:has(.gadget) { border-style: solid; border-color: #3b2f22; background: #fff9eb; }
     .shelf .gadget { position: static; animation: shelf-hop 1.2s ease-in-out infinite; } /* waiting to be dragged to a field */
     @keyframes shelf-hop { 0%, 60%, 100% { translate: 0 0; } 30% { translate: 0 -6px; } }
     @media (prefers-reduced-motion: reduce) { .shelf .gadget { animation: none; } }
-    .shelf.hover, .elders.hover { outline: 3px dashed #ffe27a; outline-offset: 2px; border-radius: 8px; }
+    .shelf.hover .slot { border-color: #ffd23f; background: #fff3c4; }
     .menu.shed button { flex: 1 1 100%; display: flex; align-items: center; gap: 6px; text-align: left; min-height: 44px; }
     .menu.shed .gadget-icon { width: 32px; height: 32px; flex: none; }
     .menu.shed .cost { margin-left: auto; font-weight: bold; }

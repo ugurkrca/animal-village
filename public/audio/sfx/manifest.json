@@ -541,5 +541,185 @@
     "loop": false,
     "cost": 11,
     "generatedAt": "2026-12-23T22:33:37.647Z"
+  },
+  "goat.mp3": {
+    "id": "goat",
+    "group": "animal",
+    "hash": "49173f09c0217515",
+    "prompt": "A real goat bleating: one short, nasal, wobbly 'meh-eh-eh' bleat. Close up and clear, a single bleat, no other sounds",
+    "duration": 0.7,
+    "loop": false,
+    "cost": 8,
+    "generatedAt": "2026-12-24T12:28:21.651Z"
+  },
+  "goat__t2.mp3": {
+    "id": "goat",
+    "group": "animal",
+    "hash": "49173f09c0217515",
+    "prompt": "A real goat bleating: one short, nasal, wobbly 'meh-eh-eh' bleat. Close up and clear, a single bleat, no other sounds",
+    "duration": 0.7,
+    "loop": false,
+    "cost": 8,
+    "generatedAt": "2026-12-24T12:28:21.664Z"
+  },
+  "goat_yum.mp3": {
+    "id": "goat_yum",
+    "group": "animal",
+    "hash": "affa845217883378",
+    "prompt": "A real goat eating happily: quick crunchy chewing with a small contented bleat. Close up and clear, no other animals",
+    "duration": 0.9,
+    "loop": false,
+    "cost": 10,
+    "generatedAt": "2026-12-24T12:28:21.720Z"
+  },
+  "goat_yum__t2.mp3": {
+    "id": "goat_yum",
+    "group": "animal",
+    "hash": "affa845217883378",
+    "prompt": "A real goat eating happily: quick crunchy chewing with a small contented bleat. Close up and clear, no other animals",
+    "duration": 0.9,
+    "loop": false,
+    "cost": 10,
+    "generatedAt": "2026-12-24T12:28:23.001Z"
+  },
+  "goat_grumpy.mp3": {
+    "id": "goat_grumpy",
+    "group": "animal",
+    "hash": "aa2c7d8e06ed814c",
+    "prompt": "A real goat giving one short, cross, huffy bleat. Close up and clear, a single bleat, no other sounds",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-24T12:28:23.095Z"
+  },
+  "goat_grumpy__t2.mp3": {
+    "id": "goat_grumpy",
+    "group": "animal",
+    "hash": "aa2c7d8e06ed814c",
+    "prompt": "A real goat giving one short, cross, huffy bleat. Close up and clear, a single bleat, no other sounds",
+    "duration": 0.6,
+    "loop": false,
+    "cost": 7,
+    "generatedAt": "2026-12-24T12:28:23.167Z"
+  },
+  "donkey.mp3": {
+    "id": "donkey",
+    "group": "animal",
+    "hash": "59ac70cf3a8fd562",
+    "prompt": "A real donkey braying: one short, gentle 'hee-haw'. Close up and clear, a single bray, not too loud, no other sounds",
+    "duration": 1,
+    "loop": false,
+    "cost": 11,
+    "generatedAt": "2026-12-24T12:28:24.173Z"
+  },
+  "donkey__t2.mp3": {
+    "id": "donkey",
+    "group": "animal",
+    "hash": "59ac70cf3a8fd562",
+    "prompt": "A real donkey braying: one short, gentle 'hee-haw'. Close up and clear, a single bray, not too loud, no other sounds",
+    "duration": 1,
+    "loop": false,
+    "cost": 11,
+    "generatedAt": "2026-12-24T12:28:24.179Z"
+  },
+  "donkey_yum.mp3": {
+    "id": "donkey_yum",
+    "group": "animal",
+    "hash": "4251f6efa3c8fb93",
+    "prompt": "A real donkey eating happily: slow crunchy chewing and a soft contented snort. Close up and clear, no other animals",
+    "duration": 0.9,
+    "loop": false,
+    "cost": 10,
+    "generatedAt": "2026-12-24T12:28:24.259Z"
+  },
+  "donkey_yum__t2.mp3": {
+    "id": "donkey_yum",
+    "group": "animal",
+    "hash": "4251f6efa3c8fb93",
+    "prompt": "A real donkey eating happily: slow crunchy chewing and a soft contented snort. Close up and clear, no other animals",
+    "duration": 0.9,
+    "loop": false,
+    "cost": 10,
+    "generatedAt": "2026-12-24T12:28:25.194Z"
+  },
+  "donkey_grumpy.mp3": {
+    "id": "donkey_grumpy",
+    "group": "animal",
+    "hash": "05b512851bdd20d2",
+    "prompt": "A real donkey giving one short, stubborn, grumbly snort-bray. Close up and clear, no other sounds",
+    "duration": 0.7,
+    "loop": false,
+    "cost": 8,
+    "generatedAt": "2026-12-24T12:28:25.633Z"
+  },
+  "donkey_grumpy__t2.mp3": {
+    "id": "donkey_grumpy",
+    "group": "animal",
+    "hash": "05b512851bdd20d2",
+    "prompt": "A real donkey giving one short, stubborn, grumbly snort-bray. Close up and clear, no other sounds",
+    "duration": 0.7,
+    "loop": false,
+    "cost": 8,
+    "generatedAt": "2026-12-24T12:28:25.743Z"
+  },
+  "rabbit.mp3": {
+    "id": "rabbit",
+    "group": "animal",
+    "hash": "1c8e9d455195791a",
+    "prompt": "A small rabbit: a few tiny quick sniffs and a soft little squeak. Cute, close up and clear, no other sounds",
+    "duration": 0.5,
+    "loop": false,
+    "cost": 6,
+    "generatedAt": "2026-12-24T12:28:26.653Z"
+  },
+  "rabbit__t2.mp3": {
+    "id": "rabbit",
+    "group": "animal",
+    "hash": "1c8e9d455195791a",
+    "prompt": "A small rabbit: a few tiny quick sniffs and a soft little squeak. Cute, close up and clear, no other sounds",
+    "duration": 0.5,
+    "loop": false,
+    "cost": 6,
+    "generatedAt": "2026-12-24T12:28:27.105Z"
+  },
+  "rabbit_yum.mp3": {
+    "id": "rabbit_yum",
+    "group": "animal",
+    "hash": "4cd24a912bae4236",
+    "prompt": "A small rabbit nibbling quickly: fast tiny crunchy munching. Cute, close up and clear, no other animals",
+    "duration": 0.8,
+    "loop": false,
+    "cost": 9,
+    "generatedAt": "2026-12-24T12:28:27.383Z"
+  },
+  "rabbit_yum__t2.mp3": {
+    "id": "rabbit_yum",
+    "group": "animal",
+    "hash": "4cd24a912bae4236",
+    "prompt": "A small rabbit nibbling quickly: fast tiny crunchy munching. Cute, close up and clear, no other animals",
+    "duration": 0.8,
+    "loop": false,
+    "cost": 9,
+    "generatedAt": "2026-12-24T12:28:28.152Z"
+  },
+  "rabbit_grumpy.mp3": {
+    "id": "rabbit_grumpy",
+    "group": "animal",
+    "hash": "500c3deea9153cb1",
+    "prompt": "A small rabbit thumping its back foot on the ground twice with a tiny huff. Close up and clear, no other sounds",
+    "duration": 0.5,
+    "loop": false,
+    "cost": 6,
+    "generatedAt": "2026-12-24T12:28:28.680Z"
+  },
+  "rabbit_grumpy__t2.mp3": {
+    "id": "rabbit_grumpy",
+    "group": "animal",
+    "hash": "500c3deea9153cb1",
+    "prompt": "A small rabbit thumping its back foot on the ground twice with a tiny huff. Close up and clear, no other sounds",
+    "duration": 0.5,
+    "loop": false,
+    "cost": 6,
+    "generatedAt": "2026-12-24T12:28:28.808Z"
   }
 }

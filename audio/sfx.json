@@ -262,6 +262,87 @@
       "takes": 1,
       "plain": true,
       "promptInfluence": 0.8
+    },
+    {
+      "id": "goat",
+      "group": "animal",
+      "prompt": "A real goat bleating: one short, nasal, wobbly 'meh-eh-eh' bleat. Close up and clear, a single bleat, no other sounds",
+      "duration": 0.7,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "goat_yum",
+      "group": "animal",
+      "prompt": "A real goat eating happily: quick crunchy chewing with a small contented bleat. Close up and clear, no other animals",
+      "duration": 0.9,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "goat_grumpy",
+      "group": "animal",
+      "prompt": "A real goat giving one short, cross, huffy bleat. Close up and clear, a single bleat, no other sounds",
+      "duration": 0.6,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "donkey",
+      "group": "animal",
+      "prompt": "A real donkey braying: one short, gentle 'hee-haw'. Close up and clear, a single bray, not too loud, no other sounds",
+      "duration": 1.0,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "donkey_yum",
+      "group": "animal",
+      "prompt": "A real donkey eating happily: slow crunchy chewing and a soft contented snort. Close up and clear, no other animals",
+      "duration": 0.9,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "donkey_grumpy",
+      "group": "animal",
+      "prompt": "A real donkey giving one short, stubborn, grumbly snort-bray. Close up and clear, no other sounds",
+      "duration": 0.7,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "rabbit",
+      "group": "animal",
+      "prompt": "A small rabbit: a few tiny quick sniffs and a soft little squeak. Cute, close up and clear, no other sounds",
+      "duration": 0.5,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "rabbit_yum",
+      "group": "animal",
+      "prompt": "A small rabbit nibbling quickly: fast tiny crunchy munching. Cute, close up and clear, no other animals",
+      "duration": 0.8,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "rabbit_grumpy",
+      "group": "animal",
+      "prompt": "A small rabbit thumping its back foot on the ground twice with a tiny huff. Close up and clear, no other sounds",
+      "duration": 0.5,
+      "takes": 2,
+      "plain": true,
+      "promptInfluence": 0.7
     }
   ]
 }
