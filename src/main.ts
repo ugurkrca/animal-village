@@ -133,6 +133,7 @@ function place(id: number, plot: number | null) {
   if (!canPlace(v, assign, id, plot)) { bubble = 'Only two animals fit on a field.'; return; }
   assign[id] = plot;
   play('drop');
+  learned('drag');
   placed = { id, at: performance.now() }; // the clue (an emote) comes before the mistake: its taste if known or hinted, else "?"
   if (cravings(v)[id] === crop) play('collect'); // a craving met: a happy chime with the gold glow
   bubble = '';
@@ -395,6 +396,40 @@ function render() {
       <button class="link" data-act="sound" aria-pressed="${!muted}">Sound: ${muted ? 'off' : 'on'}</button>
       <button class="link" data-act="music" aria-pressed="${!musicOff}">Music: ${musicOff ? 'off' : 'on'}</button>
       <button class="link" data-act="auto" aria-pressed="${autoHarvest}">Auto-harvest: ${autoHarvest ? 'on' : 'off'}</button></div>`}`;
+  demo();
+}
+
+// A wordless tutorial: a see-through animal glides from the barn to a field until you put one there yourself,
+// and at harvest a see-through basket sweeps over the ripe fields until you swipe yourself. Each is shown until learned, once ever.
+const TAUGHT_KEY = 'animal-village-taught';
+const taught = (what: string) => (localStorage.getItem(TAUGHT_KEY) ?? '').split(',').includes(what);
+function learned(what: string) {
+  if (!taught(what)) localStorage.setItem(TAUGHT_KEY, [localStorage.getItem(TAUGHT_KEY), what].filter(Boolean).join(','));
+  document.querySelector('.demo')?.remove();
+}
+function demo() {
+  document.querySelector('.demo')?.remove();
+  if (introPage >= 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const centre = (el: Element | null) => { const r = el!.getBoundingClientRect(); return [r.x + r.width / 2 + scrollX, r.y + r.height / 2 + scrollY]; };
+  let html = '', points: number[][] = [];
+  const idle = document.querySelector<HTMLElement>('.barn [data-animal]'), field = document.querySelector('.field');
+  if (!show && !over() && !taught('drag') && selected === null && idle && field && !Object.values(assign).some((p) => p != null)) {
+    html = sprite(v.animals[Number(idle.dataset.animal)], ROW.walk);
+    points = [centre(idle), centre(field)];
+  } else if (show?.phase === 3 && show.left.size && !autoHarvest && !taught('swipe')) {
+    html = '<div class="basket-ghost"></div>';
+    points = [...show.left].sort((a, b) => a - b).map((p) => centre(document.querySelector(`[data-plot="${p}"]`)));
+    if (points.length === 1) points.push([points[0][0] + 40, points[0][1]]); // one field: a short swipe across it
+  }
+  if (!html) return;
+  const el = document.createElement('div');
+  el.className = 'demo';
+  el.innerHTML = html;
+  document.body.append(el);
+  const at = ([x, y]: number[], opacity: number, offset: number) => ({ transform: `translate(${x - el.offsetWidth / 2}px, ${y - el.offsetHeight / 2}px)`, opacity, offset });
+  el.animate([at(points[0], 0, 0), at(points[0], 0.7, 0.12),
+    ...points.slice(1).map((p, i) => at(p, 0.7, 0.12 + 0.63 * (i + 1) / (points.length - 1))), at(points[points.length - 1], 0, 1)],
+  { duration: 1200 + 700 * points.length, delay: 700, iterations: Infinity, easing: 'ease-in-out' });
 }
 
 
@@ -456,6 +491,7 @@ function startHarvest() {
 
 function collect(plot: number) {
   if (!show || show.phase !== 3 || !show.left.delete(plot)) return;
+  if (!autoHarvest) learned('swipe'); // any pick by hand, tap or swipe
   const f = show.fields.find((x) => x.plot === plot)!;
   const el = document.querySelector(`[data-plot="${plot}"]`);
   el?.classList.remove('ripe');
@@ -766,7 +802,7 @@ storyEl.addEventListener('click', (e) => {
   const act = (e.target as HTMLElement).closest<HTMLElement>('[data-story]')?.dataset.story;
   if (!act) return;
   introPage = act === 'skip' || introPage === INTRO.length - 1 ? -1 : introPage + 1;
-  if (introPage < 0) { localStorage.setItem(INTRO_KEY, '1'); stopScene(); }
+  if (introPage < 0) { localStorage.setItem(INTRO_KEY, '1'); stopScene(); render(); } // render: the tutorial starts once the story closes
   turnPage();
 });
 /** Turns to the current page: the page sound, then that page's sounds, with each bubble on its sound. */
