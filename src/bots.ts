@@ -4,7 +4,7 @@
 //   greedy:   knows every taste but keeps spending until the fox comes (does saving matter?)
 //   spammer:  places at random, never builds, just ends days
 import {
-  CROPS, FIELD_CAP, MAX_FARMERS, SEASON_DAYS, build, canPlace, clearLand, endDay, fieldCost, hire, hireCost, landCost,
+  CRAVE_BONUS, CROPS, FIELD_CAP, cravings, MAX_FARMERS, SEASON_DAYS, build, canPlace, clearLand, endDay, fieldCost, hire, hireCost, landCost,
   makeVillage, rng, sellField, worth, level, upgradeCost, buyUpgrade, UPGRADE_MAX,
   type Assignment, type Crop, type Taste, type Village,
 } from './sim';
@@ -14,10 +14,10 @@ const SAVE_DAYS = 5; // the last days of a season go to the fox's price
 const VALUE: Record<Taste, number> = { likes: 12, wontEat: 10, dislikes: -6 }; // a lone worker's net
 
 function knowing(v: Village): Assignment {
-  const assign: Assignment = {};
+  const assign: Assignment = {}, crave = cravings(v); // knowing players follow today's cravings too
   // fill the best spots first: every (animal, field) pair by value, highest first
   const pairs = v.animals.flatMap((a) =>
-    v.plots.flatMap((p, plot) => (p.kind === 'field' ? [{ id: a.id, plot, val: VALUE[a.tastes[p.crop]] }] : [])),
+    v.plots.flatMap((p, plot) => (p.kind === 'field' ? [{ id: a.id, plot, val: VALUE[a.tastes[p.crop]] * (crave[a.id] === p.crop ? CRAVE_BONUS : 1) }] : [])),
   );
   pairs.sort((x, y) => y.val - x.val);
   for (const { id, plot, val } of pairs) if (val > 0 && assign[id] == null && canPlace(v, assign, id, plot)) assign[id] = plot;

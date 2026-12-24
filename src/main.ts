@@ -2,7 +2,7 @@
 import { ARRIVAL_LINE, LINES } from './lines';
 import { duckMusic, musicOff, muted, play, playInOrder, setMusicOff, setMuted, stopScene, unlock, type Sound } from './sfx';
 import {
-  CROPS, FOX, MAX_FARMERS, SEASON_DAYS, awayBonus, foxPaid, nextSeason, nextFoxPrice, rescueValue, worth, buyUpgrade, level, upgradeCost, UPGRADE_MAX, type Upgrade, build, canPlace, hire, hireCost, clearLand, dailySeed, dayTotal, endDay, fieldCost, landCost,
+  CROPS, FOX, MAX_FARMERS, SEASON_DAYS, awayBonus, foxPaid, nextSeason, nextFoxPrice, rescueValue, cravings, worth, buyUpgrade, level, upgradeCost, UPGRADE_MAX, type Upgrade, build, canPlace, hire, hireCost, clearLand, dailySeed, dayTotal, endDay, fieldCost, landCost,
   makeVillage, rng, seasonOver, sellField, sellValue, type DayEvent,
   type Animal, type Assignment, type Crop, type FieldResult, type Taste, type Village,
 } from './sim';
@@ -134,6 +134,7 @@ function place(id: number, plot: number | null) {
   assign[id] = plot;
   play('drop');
   placed = { id, at: performance.now() }; // the clue (an emote) comes before the mistake: its taste if known or hinted, else "?"
+  if (cravings(v)[id] === crop) play('collect'); // a craving met: a happy chime with the gold glow
   bubble = '';
 }
 
@@ -214,8 +215,11 @@ function chip(a: Animal) {
   if (worked && w) say = emotes([TASTE_EMOTE[a.tastes[worked.crop]], ...(w.withFriend ? ['friend' as const] : []), ...(w.withRival ? ['rival' as const] : [])], 0.2 + a.id * 0.3);
   const crop = plot != null ? cropAt(plot) : null;
   if (!show && placed?.id === a.id && crop && since(placed.at) < PLACED_EMOTE) say = emotes([tasteEmote(a, crop)], -since(placed.at), 'fade');
-  return `<button class="chip ${selected === a.id ? 'sel' : ''}" data-animal="${a.id}" aria-label="${a.name} the ${a.species}">
-    ${say}${sprite(a, row)}<span class="name">${a.name}</span></button>`;
+  // today's craving: a thought bubble with the crop; it glows gold once the animal is on that crop (x2 today)
+  const want = !show && !over() && !lastChance ? cravings(v)[a.id] : undefined, met = want != null && crop === want;
+  const crave = want ? `<span class="crave ${met ? 'met' : ''}"><i style="background-image:url(sprites/crops/${want}-mature.png)"></i></span>` : '';
+  return `<button class="chip ${selected === a.id ? 'sel' : ''}" data-animal="${a.id}" aria-label="${a.name} the ${a.species}${want ? `, craving ${CROP_NAME[want]}` : ''}">
+    ${say}${crave}${sprite(a, row)}<span class="name">${a.name}</span></button>`;
 }
 
 /** How the old couple feel: cheering if the farm is saved, worried if you're behind the fox's pace, else rocking calmly. */

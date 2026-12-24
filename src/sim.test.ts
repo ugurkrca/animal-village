@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { survivalRate } from './bots';
-import { awayBonus, build, clearLand, hire, hireCost, MAX_FARMERS, dailySeed, endDay, fieldCost, landCost, makeVillage, runDay, seasonOver, sellField, sellValue, rescueValue, worth, foxPaid, nextSeason, FOX, buyUpgrade, upgradeCost, level } from './sim';
+import { awayBonus, build, clearLand, hire, hireCost, MAX_FARMERS, dailySeed, endDay, fieldCost, landCost, makeVillage, runDay, seasonOver, sellField, sellValue, rescueValue, cravings, CRAVE_BONUS, worth, foxPaid, nextSeason, FOX, buyUpgrade, upgradeCost, level } from './sim';
 
 /** A village with two farmers (corn and apple fields, a second farmer hired), store emptied again. */
 function twoFarmers(seed: number) {
@@ -169,6 +169,31 @@ describe('village', () => {
     expect(sellField(v, 1) + sellField(v, 2)).toBe(rescue);
     expect(rescue).toBeGreaterThan(first);
     expect(rescueValue(v)).toBe(0); // one field left: nothing to sell
+  });
+
+  it('cravings: never for a hated crop, none with one crop, double output when followed', () => {
+    const v = makeVillage(4);
+    v.day = 5;
+    expect(cravings(v)).toEqual({}); // one crop: no choice to make
+    v.coins = 1000; build(v, 1, 'apple'); build(v, 2, 'carrot'); hire(v); hire(v); hire(v); v.event = null;
+    let seen = 0;
+    for (let day = 2; day <= 15; day++) {
+      v.day = day;
+      const c = cravings(v);
+      expect(Object.keys(c).length).toBeLessThanOrEqual(2);
+      for (const [id, crop] of Object.entries(c)) {
+        seen++;
+        expect(v.animals[Number(id)].tastes[crop!]).not.toBe('dislikes');
+        const plot = v.plots.findIndex((p) => p.kind === 'field' && p.crop === crop);
+        const on = (r: ReturnType<typeof runDay>) => r.find((f) => f.plot === plot)!.workers[0];
+        const w = on(runDay(v, { [id]: plot }));
+        expect(w.craved).toBe(true);
+        v.day = 1; // no cravings on day 1: the same placement without the bonus
+        expect(on(runDay(v, { [id]: plot })).out * CRAVE_BONUS).toBeCloseTo(w.out, -1);
+        v.day = day;
+      }
+    }
+    expect(seen).toBeGreaterThan(5);
   });
 
   it('morning events: rain doubles a crop; same village, same events', () => {

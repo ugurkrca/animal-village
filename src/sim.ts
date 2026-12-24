@@ -67,7 +67,7 @@ const SNOW_GROWTH = 0.7;
 const EVENT_CHANCE = 1 / 3;
 const SELL_RATE = 0.5, MARKET_SELL_RATE = 0.8;
 /** The fox's price: FOX_BASE in season 1; each later season it grows, and more so the bigger the farm. Exported for balance scripts. */
-export const FOX = { base: 380, perSeason: 2, perSize: 0.1 }; // bots: careful wins season 1 ~80%, then fewer each season; spending everything (greedy) ~1%
+export const FOX = { base: 460, perSeason: 2, perSize: 0.1 }; // bots (following cravings): careful wins seasons 1-3 ~80/68/51%, careless ~26%, spending everything ~29%
 const FESTIVAL_FRIEND_BONUS = 1.6;
 
 /** Grandpa's shed: each upgrade has 3 levels, each level twice the price of the last. Exported for balance scripts. */
@@ -91,7 +91,7 @@ export function buyUpgrade(v: Village, u: Upgrade): boolean {
 /** Which plot each animal works today; missing or null = stays in the barn. */
 export type Assignment = Record<number, number | null>;
 
-export interface WorkerResult { id: number; out: number; /** eaten if it likes the crop, trampled if it hates the job */ ate: number; withFriend: boolean; withRival: boolean }
+export interface WorkerResult { id: number; out: number; /** eaten if it likes the crop, trampled if it hates the job */ ate: number; withFriend: boolean; withRival: boolean; craved: boolean }
 export interface FieldResult { plot: number; crop: Crop; produced: number; eaten: number; net: number; workers: WorkerResult[] }
 
 const NAMES = ['Doris', 'Bram', 'Moss', 'Pip', 'Hattie', 'Otto', 'Clover', 'Gus', 'Wren', 'Tilly', 'Barley', 'Nell', 'Fern', 'Rufus'];
@@ -185,6 +185,22 @@ export function nextSeason(v: Village): boolean {
   return true;
 }
 
+/** A craving: on its craved crop an animal grows this much more today. */
+export const CRAVE_BONUS = 2; // x1.5 was tested too: barely felt
+/** This morning's cravings (animal id -> crop): 1 animal, 2 once there are 4 or more, each wanting a crop the farm grows
+ *  that it doesn't hate (so a craving is a clue too). None on day 1, or while the farm grows only one crop. Same village, season and day: same cravings. */
+export function cravings(v: Village): Partial<Record<number, Crop>> {
+  const out: Partial<Record<number, Crop>> = {};
+  const grown = [...new Set(v.plots.flatMap((p) => (p.kind === 'field' ? [p.crop] : [])))];
+  if (v.day < 2 || seasonOver(v) || grown.length < 2) return out; // with one crop a craving would be a free bonus, not a choice
+  const r = rng(v.seed * 389 + v.season * 7001 + v.day * 613), pool = [...v.animals];
+  for (let n = v.animals.length >= 4 ? 2 : 1; n > 0 && pool.length; n--) {
+    const a = pool.splice(Math.floor(r() * pool.length), 1)[0], ok = grown.filter((c) => a.tastes[c] !== 'dislikes');
+    if (ok.length) out[a.id] = ok[Math.floor(r() * ok.length)];
+  }
+  return out;
+}
+
 /** Rolls the morning's event (never on day 1, so the first day is calm). Deterministic per village and day. */
 function rollEvent(v: Village): DayEvent | null {
   const r = rng(v.seed * 7919 + v.day * 104729);
@@ -263,7 +279,7 @@ export function runDay(v: Village, assign: Assignment): FieldResult[] {
     const here = new Set(v.animals.filter((a) => assign[a.id] === plot).map((a) => a.id));
     let produced = 0, eaten = 0;
     const workers: WorkerResult[] = [];
-    const ev = v.event;
+    const ev = v.event, crave = cravings(v);
     for (const id of here) {
       const a = v.animals[id];
       const withFriend = here.has(a.friend), withRival = here.has(a.rival);
@@ -271,6 +287,8 @@ export function runDay(v: Village, assign: Assignment): FieldResult[] {
       if (withFriend) made *= ev?.kind === 'festival' ? FESTIVAL_FRIEND_BONUS : FRIEND_BONUS;
       if (withRival) made *= RIVAL_PENALTY;
       if (ev?.kind === 'rain' && ev.crop === crop) made *= 2;
+      const craved = crave[id] === crop;
+      if (craved) made *= CRAVE_BONUS;
       made *= 1 + UPGRADES.tools.per * level(v, 'tools');
       const taste = a.tastes[crop];
       if (taste === 'likes') made *= 1 + UPGRADES.crates.per * level(v, 'crates');
@@ -280,7 +298,7 @@ export function runDay(v: Village, assign: Assignment): FieldResult[] {
       ate = Math.round(ate * (1 - UPGRADES.fence.per * level(v, 'fence')));
       produced += made;
       eaten += ate;
-      workers.push({ id, out: Math.round(made), ate, withFriend, withRival });
+      workers.push({ id, out: Math.round(made), ate, withFriend, withRival, craved });
     }
     produced = Math.round(produced);
     eaten = Math.min(eaten, produced);

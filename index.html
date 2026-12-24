@@ -273,6 +273,18 @@
     .say { position: absolute; bottom: 100%; left: 50%; z-index: 2; white-space: nowrap; font-size: 11px; font-weight: bold;
       background: #fff9eb; border: 2px solid #3b2f22; border-radius: 8px; padding: 1px 6px; opacity: 0;
       animation: say .35s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+    /* a craving: a thought bubble with the crop it wants today; gold and glowing once it's on that crop */
+    .crave { position: absolute; right: -10px; top: -14px; z-index: 2; display: grid; place-items: center; width: 28px; height: 26px; pointer-events: none;
+      background: #fff9eb; border: 2px solid #3b2f22; border-radius: 50%; box-sizing: border-box; animation: crave-bob 1.8s ease-in-out infinite; }
+    .crave::before, .crave::after { content: ''; position: absolute; border-radius: 50%; background: #fff9eb; border: 2px solid #3b2f22; }
+    .crave::before { left: -3px; bottom: -6px; width: 8px; height: 8px; }
+    .crave::after { left: -8px; bottom: -11px; width: 5px; height: 5px; }
+    .crave i { width: 20px; height: 20px; background: 0 0 / 20px no-repeat; image-rendering: pixelated; }
+    .crave.met, .crave.met::before, .crave.met::after { background: #ffe27a; }
+    .crave.met { box-shadow: 0 0 10px 3px #ffd23f; animation: crave-met .5s cubic-bezier(.3, 1.6, .5, 1), crave-bob 1.8s ease-in-out .5s infinite; }
+    @keyframes crave-bob { 50% { translate: 0 -3px; } }
+    @keyframes crave-met { from { scale: .4; } }
+    @media (prefers-reduced-motion: reduce) { .crave, .crave.met { animation: none; } }
     .emotes { position: absolute; bottom: 100%; left: 50%; z-index: 3; display: flex; gap: 2px; transform: translateX(-50%);
       animation: emote-pop .35s cubic-bezier(.3, 1.6, .5, 1) backwards; pointer-events: none; }
     .emotes.fade { animation: emote-pop .35s cubic-bezier(.3, 1.6, .5, 1) backwards, emote-fade 2.5s linear forwards; }
