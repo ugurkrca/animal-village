@@ -101,13 +101,15 @@ const playing: AudioBufferSourceNode[] = [];
 let sceneSources: AudioBufferSourceNode[] = [];
 
 /** Plays sounds one after another, each starting `gap` seconds after the last one ends, so nothing talks over anything.
+ *  Returns when each one starts (s from now), so pictures can match the sound.
  *  A new scene (or stopScene) silences the old one: turning a comic page cuts the last page's sounds. */
-export function playInOrder(list: [Sound, number?, number?][], start = 0) {
+export function playInOrder(list: [Sound, number?, number?][], start = 0): number[] {
   stopScene();
-  const from = playing.length;
+  const from = playing.length, starts: number[] = [];
   let at = start;
-  for (const [id, gap = 0.15, volume] of list) at = play(id, { delay: at, volume }) + gap;
+  for (const [id, gap = 0.15, volume] of list) { starts.push(at); at = play(id, { delay: at, volume }) + gap; }
   sceneSources = playing.slice(from);
+  return starts;
 }
 export function stopScene() {
   for (const s of sceneSources) try { s.stop(); } catch { /* already done */ }

@@ -195,7 +195,7 @@
     .event::before { content: ''; position: absolute; bottom: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom-color: #3b2f22; }
     @keyframes drop { from { opacity: 0; transform: translateY(-14px) rotate(-2deg); } to { opacity: 1; transform: none; } }
     /* morning lines over the animals: wrap to a few short lines */
-    .field:has(.say) > .tag { opacity: 0; transition: opacity .2s; } /* a talking animal's bubble gets the space */
+    .field:has(.say, .emotes) > .tag { opacity: 0; transition: opacity .2s; } /* a talking animal's bubble (or emote) gets the space */
     .say.line { white-space: normal; width: max-content; max-width: 150px; font-weight: normal; line-height: 1.25; text-align: center; padding: 3px 6px; }
     /* rain falls on the field the event names */
     .field.rain::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
@@ -273,6 +273,17 @@
     .say { position: absolute; bottom: 100%; left: 50%; z-index: 2; white-space: nowrap; font-size: 11px; font-weight: bold;
       background: #fff9eb; border: 2px solid #3b2f22; border-radius: 8px; padding: 1px 6px; opacity: 0;
       animation: say .35s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+    .emotes { position: absolute; bottom: 100%; left: 50%; z-index: 3; display: flex; gap: 2px; transform: translateX(-50%);
+      animation: emote-pop .35s cubic-bezier(.3, 1.6, .5, 1) backwards; pointer-events: none; }
+    .emotes.fade { animation: emote-pop .35s cubic-bezier(.3, 1.6, .5, 1) backwards, emote-fade 2.5s linear forwards; }
+    .emote { display: block; width: 32px; height: 32px; margin: 0 -3px; background: url(sprites/emotes.png) 0 0 / 96px 64px; image-rendering: pixelated; }
+    @keyframes emote-pop { from { opacity: 0; transform: translate(-50%, 8px) scale(.4); } }
+    @keyframes emote-fade { 85% { opacity: 1; } to { opacity: 0; } }
+    .ghost .emotes { bottom: auto; top: -26px; }
+    .pill.right { position: relative; }
+    .gain { position: absolute; right: 8px; top: 100%; font-weight: bold; color: #fff9eb; text-shadow: 0 2px 0 #3b2f22; pointer-events: none;
+      animation: gain 1.6s ease-out forwards; }
+    @keyframes gain { from { transform: translateY(14px); opacity: 0; } 20% { opacity: 1; } 70% { opacity: 1; } to { transform: translateY(-6px); opacity: 0; } }
     .say::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top-color: #3b2f22; }
     @keyframes say { from { opacity: 0; transform: translate(-50%, 8px) scale(.5); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
     button.skip { background: #8a7a5a; }

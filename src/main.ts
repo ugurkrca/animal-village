@@ -1,5 +1,5 @@
 // Squares-and-text prototype: tap an animal, then a field. Tap cleared land to build, overgrown land to clear it.
-import { ARRIVAL_LINE, FRIEND_LINE, LINES, RIVAL_LINE } from './lines';
+import { ARRIVAL_LINE, LINES } from './lines';
 import { duckMusic, musicOff, muted, play, playInOrder, setMusicOff, setMuted, stopScene, unlock, type Sound } from './sfx';
 import {
   CROPS, FOX, MAX_FARMERS, SEASON_DAYS, awayBonus, foxPaid, nextSeason, nextFoxPrice, worth, buyUpgrade, level, upgradeCost, UPGRADE_MAX, type Upgrade, build, canPlace, hire, hireCost, clearLand, dailySeed, dayTotal, endDay, fieldCost, landCost,
@@ -107,7 +107,7 @@ function place(id: number, plot: number | null) {
   if (plot === null) {
     assign[id] = null;
     play('drop');
-    bubble = `${a.name} goes back to the barn.`;
+    bubble = '';
     return;
   }
   const crop = cropAt(plot);
@@ -115,8 +115,8 @@ function place(id: number, plot: number | null) {
   if (!canPlace(v, assign, id, plot)) { bubble = 'Only two animals fit on a field.'; return; }
   assign[id] = plot;
   play('drop');
-  // the clue comes before the mistake, but only from some animals on some crops
-  bubble = a.hints[crop] ? say(a, crop, v.day) : `${a.name} heads to the ${CROP_NAME[crop]} without a word.`;
+  placed = { id, at: performance.now() }; // the clue (an emote) comes before the mistake: its taste if known or hinted, else "?"
+  bubble = '';
 }
 
 function tapPlot(plot: number) {
@@ -168,6 +168,18 @@ function hireHere() {
   bubble = fill(ARRIVAL_LINE, { name: a.name, species: a.species });
 }
 
+// Emotes: little bubbles over an animal's head say what text used to (taste, friend, rival) at a glance.
+// Values: [column, row] in sprites/emotes.png
+const EMOTE = { love: [0, 0], ok: [1, 0], hate: [2, 0], unknown: [0, 1], friend: [1, 1], rival: [2, 1] } as const;
+type Emote = keyof typeof EMOTE;
+const TASTE_EMOTE: Record<Taste, Emote> = { likes: 'love', wontEat: 'ok', dislikes: 'hate' };
+/** Its taste for a crop once tried (or hinted), else a question mark. */
+const tasteEmote = (a: Animal, crop: Crop): Emote => known.has(`${a.id}:${crop}`) || a.hints[crop] ? TASTE_EMOTE[a.tastes[crop]] : 'unknown';
+const emotes = (kinds: Emote[], delay: number, cls = '') =>
+  `<span class="emotes ${cls}" style="animation-delay:${delay.toFixed(2)}s">${kinds.map((k) => `<i class="emote" style="background-position:-${EMOTE[k][0] * 32}px -${EMOTE[k][1] * 32}px"></i>`).join('')}</span>`;
+let placed: { id: number; at: number } | null = null; // the animal just put on a field shows its emote for a moment
+const PLACED_EMOTE = 2.5;
+
 const notes = (a: Animal) =>
   CROPS.filter((c) => known.has(`${a.id}:${c}`)).map((c) => `${c} ${TASTE_NOTE[a.tastes[c]]}`).join(' · ') || 'nothing known yet';
 
@@ -176,10 +188,13 @@ function chip(a: Animal) {
   const row = selected === a.id ? ROW.happy : plot == null ? ROW.idle : fieldRow(a, plot);
   // during the show the reaction appears over the animal, field by field
   let say = show?.phase === 2 && plot != null && (row === ROW.eat || row === ROW.grumpy)
-    ? `<span class="say" style="animation-delay:${fieldOrder(plot) * 0.3}s">${row === ROW.eat ? 'nom nom!' : 'hmph!'}</span>` : '';
-  // the next morning, each farmer who worked says how it went, right above its head
+    ? emotes([row === ROW.eat ? 'love' : 'hate'], fieldOrder(plot) * 0.3) : '';
+  // the next morning, each farmer who worked shows how it went: its taste, and a friend or rival beside it
   const worked = morning && !show ? report?.find((f) => f.workers.some((w) => w.id === a.id)) : undefined;
-  if (worked) say = `<span class="say line" style="animation-delay:${0.2 + a.id * 0.35}s">${line(a, worked.crop, v.day + a.id)}</span>`;
+  const w = worked?.workers.find((x) => x.id === a.id);
+  if (worked && w) say = emotes([TASTE_EMOTE[a.tastes[worked.crop]], ...(w.withFriend ? ['friend' as const] : []), ...(w.withRival ? ['rival' as const] : [])], 0.2 + a.id * 0.3);
+  const crop = plot != null ? cropAt(plot) : null;
+  if (!show && placed?.id === a.id && crop && since(placed.at) < PLACED_EMOTE) say = emotes([tasteEmote(a, crop)], -since(placed.at), 'fade');
   return `<button class="chip ${selected === a.id ? 'sel' : ''}" data-animal="${a.id}" aria-label="${a.name} the ${a.species}">
     ${say}${sprite(a, row)}<span class="name">${a.name}</span></button>`;
 }
@@ -348,7 +363,7 @@ function render() {
       <div class="fields">${v.plots.map((_, i) => plotHtml(i)).join('')}</div>
       <div class="barn" data-barn><button class="barn-art" data-act="hire" aria-label="Hire a farmer for ${hireCost(v)} crops">${done ? '' : `<span class="sign">${v.animals.length >= MAX_FARMERS ? 'Full' : `+ Hire ${hireCost(v)}`}</span>`}</button><div class="crew">${barn}</div></div>
       ${elders()}${truck()}${fox()}${koi()}</div>
-    ${paper ? newspaper(actions) : `<div class="dock">${buildMenu}${done && !show ? '' : `<div class="bubble">${bubble}</div>`}${end}</div>`}
+    ${paper ? newspaper(actions) : `<div class="dock">${buildMenu}${(done && !show) || !bubble ? '' : `<div class="bubble">${bubble}</div>`}${end}</div>`}
     ${done || show ? '' : `<div class="links">${daily === today() ? '' : '<button class="link" data-act="daily">Play today\'s village</button>'}
       <button class="link" data-act="new">Start a new village</button>
       <button class="link" data-act="story">Story</button>
@@ -451,17 +466,14 @@ function finishDay() {
   duckMusic(false);
   const left = SEASON_DAYS - v.day + 1, need = v.foxPrice - worth(v);
   morning = true;
-  const pairs = (report ?? []).flatMap((f) => f.workers.flatMap((w) => {
-    const a = v.animals[w.id];
-    return [w.withFriend && a.id < a.friend && fill(FRIEND_LINE, { a: a.name, b: v.animals[a.friend].name }),
-      w.withRival && a.id < a.rival && fill(RIVAL_LINE, { a: a.name, b: v.animals[a.rival].name })].filter(Boolean);
-  })).join(' ');
+  // the morning says it with pictures: emotes over the workers, the day's gain floating up at the basket; words only for the fox
   bubble = seasonOver(v) ? 'The fox steps out of his car, briefcase in hand...'
-    : `A new morning. Yesterday brought in <b>+${dayTotal(report ?? [])}</b>. ${pairs}`
-      + (left <= 4 ? ` <b>${left} day${left === 1 ? '' : 's'} until the fox comes</b>${need > 0 ? `, ${need} crops short.` : '. You have enough!'}` : '');
+    : left <= 4 ? `<b>${left} day${left === 1 ? '' : 's'} until the fox comes</b>${need > 0 ? `, ${need} crops short.` : '. You have enough!'}` : '';
   if (seasonOver(v) && daily) recordDaily();
   if (seasonOver(v)) endAt = performance.now(); // before drawing: the truck, then the fox, play from this moment
   render();
+  const gain = dayTotal(report ?? []);
+  if (gain && !seasonOver(v)) document.querySelector('#hud .pill.right')?.insertAdjacentHTML('beforeend', `<span class="gain">+${gain}</span>`);
   if (seasonOver(v)) {
     const fox: [Sound, number?][] = foxPaid(v) ? [['win', 0.2], ['stomp', 0.1], ['stomp', 0.2], ['fox']] : [['lose', 0.2], ['fox_laugh']];
     playInOrder([['horn', 0.1], ['truck_go', 0.2], ['coins', 0.3], ...fox]);
@@ -498,17 +510,11 @@ async function share() {
 let drag: { id: number; x: number; y: number; ghost: HTMLElement | null; over: HTMLElement | null } | null = null;
 let dragEndedAt = 0;
 
-/** The clue comes while you hover, before you let go. */
+/** The clue comes while you hover, before you let go: an emote over the dragged animal. */
 function hoverHint(id: number, el: HTMLElement | null) {
-  const b = document.querySelector('.bubble');
-  if (!b) return;
-  const a = v.animals[id];
-  const plot = el?.dataset.plot != null ? Number(el.dataset.plot) : null;
-  const crop = plot != null ? cropAt(plot) : null;
-  b.innerHTML = !el ? `${a.name} looks around.`
-    : el.dataset.barn != null ? `${a.name} would go back to the barn.`
-    : !crop ? 'Build a field there first.'
-    : a.hints[crop] ? say(a, crop, v.day) : `${a.name} sniffs the ${CROP_NAME[crop]}... and says nothing.`;
+  const crop = el?.dataset.plot != null ? cropAt(Number(el.dataset.plot)) : null;
+  drag?.ghost?.querySelector('.emotes')?.remove();
+  if (crop) drag?.ghost?.insertAdjacentHTML('afterbegin', emotes([tasteEmote(v.animals[id], crop)], 0));
 }
 
 let basket: HTMLElement | null = null;
@@ -597,7 +603,7 @@ document.addEventListener('click', (e) => {
   if (act === 'auto') { autoHarvest = !autoHarvest; localStorage.setItem(AUTO_KEY, autoHarvest ? '1' : ''); play('tap'); render(); return; }
   if (act === 'sound') { setMuted(!muted); if (!muted) play('tap'); render(); return; }
   if (act === 'music') { setMusicOff(!musicOff); render(); return; }
-  if (act === 'story') { introPage = 0; story(); playInOrder([['page', 0.3], ...INTRO[0].sfx]); return; }
+  if (act === 'story') { introPage = 0; turnPage(); return; }
   // tap twice to leave mid-season (pop-up confirms are blocked in some hosts, and clumsy on phones)
   const leave = () => {
     if (seasonOver(v) || el.closest('[data-armed]')) return true;
@@ -680,32 +686,34 @@ document.addEventListener('click', (e) => {
 
 // The intro comic: four panels, one per screen, turned like pages. Shown once on first launch; "Story" replays it.
 const INTRO_KEY = 'animal-village-intro-seen';
-type Bubble = { text: string; x: number; y: number; w: number; tail: number }; // % of the panel; tail: % across the bubble's bottom
+type Bubble = { text: string; x: number; y: number; w: number; tail: number; on: number }; // % of the panel; tail: % across the bubble's bottom; on: pops up with that sfx
 type Sfx = [Sound, number?, number?]; // sound, pause after it (s), volume: played in order, never over each other
 const INTRO: { caption: string; bubbles: Bubble[]; sfx: Sfx[] }[] = [
   { caption: 'For fifty years, Grandma and Grandpa farmed this little valley.',
-    bubbles: [{ text: 'What a lovely evening, dear.', x: 4, y: 33, w: 44, tail: 35 }, { text: 'Mm-hmm.', x: 58, y: 40, w: 26, tail: 30 }],
+    bubbles: [{ text: 'What a lovely evening, dear.', x: 4, y: 33, w: 44, tail: 35, on: 1 }, { text: 'Mm-hmm.', x: 58, y: 40, w: 26, tail: 30, on: 2 }],
     sfx: [['rocking', 0.3, 0.7], ['grandma', 0.4], ['grandpa']] },
   { caption: 'One evening, a visitor came up the path.',
-    bubbles: [{ text: 'This farm owes money. Pay me by day 15... or it\'s MINE!', x: 42, y: 15, w: 54, tail: 72 }],
+    bubbles: [{ text: 'This farm owes money. Pay me by day 15... or it\'s MINE!', x: 42, y: 15, w: 54, tail: 72, on: 0 }],
     sfx: [['fox', 0.4], ['fox_laugh']] },
   { caption: 'With no other way out, Grandpa signed.',
-    bubbles: [{ text: 'Oh, dear...', x: 52, y: 13, w: 34, tail: 30 }],
+    bubbles: [{ text: 'Oh, dear...', x: 52, y: 13, w: 34, tail: 30, on: 0 }],
     sfx: [['sob', 0, 0.8]] },
   { caption: 'That night, behind the barn, the animals made a promise.',
-    bubbles: [{ text: 'We\'ll save the farm!', x: 3, y: 40, w: 46, tail: 40 }],
+    bubbles: [{ text: 'We\'ll save the farm!', x: 3, y: 40, w: 46, tail: 40, on: 0 }],
     sfx: [['pig', 0.25], ['cow', 0.25], ['horse', 0.25], ['sheep', 0.5], ['stomp', 0.4], ['sting', 0, 0.8]] },
 ];
 let introPage = localStorage.getItem(INTRO_KEY) ? -1 : 0;
 const storyEl = document.createElement('div');
 storyEl.id = 'story';
 document.body.append(storyEl);
-function story() {
+/** Shows the current page. starts: when each of its sounds begins; a bubble pops up with its speaker's sound
+ *  (never sooner than a beat after the page turns, so it still reads well with the sound off or still loading). */
+function story(starts: number[] = []) {
   storyEl.hidden = introPage < 0;
   storyEl.innerHTML = introPage < 0 ? '' : `<div class="comic" role="dialog" aria-label="Story, page ${introPage + 1} of ${INTRO.length}">
     <div class="page" data-story="next"><div class="panel"><img src="story/intro-${introPage + 1}.jpg" alt="">
       <p class="caption">${INTRO[introPage].caption}</p>
-      ${INTRO[introPage].bubbles.map((b, i) => `<p class="speech" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;--tail:${b.tail}%;animation-delay:${0.6 + i * 0.7}s">${b.text}</p>`).join('')}
+      ${INTRO[introPage].bubbles.map((b, i) => `<p class="speech" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;--tail:${b.tail}%;animation-delay:${Math.max(starts[b.on] ?? 0, 0.6 + i * 0.7).toFixed(2)}s">${b.text}</p>`).join('')}
     </div></div>
     <div class="comic-bar"><button data-story="skip">Skip</button><span>${introPage + 1} / ${INTRO.length}</span>
       <button data-story="next">${introPage === INTRO.length - 1 ? 'Save the farm!' : 'Next ›'}</button></div></div>`;
@@ -717,9 +725,13 @@ storyEl.addEventListener('click', (e) => {
   if (!act) return;
   introPage = act === 'skip' || introPage === INTRO.length - 1 ? -1 : introPage + 1;
   if (introPage < 0) { localStorage.setItem(INTRO_KEY, '1'); stopScene(); }
-  story();
-  if (introPage >= 0) playInOrder([['page', 0.3], ...INTRO[introPage].sfx]);
+  turnPage();
 });
+/** Turns to the current page: the page sound, then that page's sounds, with each bubble on its sound. */
+function turnPage() {
+  if (introPage < 0) return story();
+  story(playInOrder([['page', 0.3], ...INTRO[introPage].sfx]).slice(1));
+}
 story();
 
 // Installed on a phone, the app can keep running an old version for a long time: whenever it opens or comes back
