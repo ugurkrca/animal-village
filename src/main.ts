@@ -2,7 +2,7 @@
 import { ARRIVAL_LINE, LINES } from './lines';
 import { duckMusic, musicOff, muted, play, playInOrder, setMusicOff, setMuted, stopScene, unlock, type Sound } from './sfx';
 import {
-  CROPS, FOX, MAX_FARMERS, SEASON_DAYS, awayBonus, foxPaid, nextSeason, nextFoxPrice, rescueValue, cravings, worth, buyUpgrade, level, upgradeCost, UPGRADE_MAX, type Upgrade, build, canPlace, hire, hireCost, clearLand, dailySeed, dayTotal, endDay, fieldCost, landCost,
+  CROPS, FOX, MAX_FARMERS, SEASON_DAYS, awayBonus, foxPaid, nextSeason, nextFoxPrice, rescueValue, cravings, worth, buyGadget, sellGadget, gadgetRefund, moveGadget, beside, gadgetOn, owned, shedStock, GADGETS, GADGET_ORDER, GADGET_SLOTS, type Gadget, build, canPlace, hire, hireCost, clearLand, dailySeed, dayTotal, endDay, fieldCost, landCost,
   makeVillage, rng, seasonOver, sellField, sellValue, type DayEvent,
   type Animal, type Assignment, type Crop, type FieldResult, type Taste, type Village,
 } from './sim';
@@ -69,6 +69,8 @@ function load() {
       if (v.coins == null) Object.assign(v, { coins: old.harvest ?? 0, season: 1, foxPrice: FOX.base }); // from before the fox
       if (old.basket) { v.coins += Object.values(old.basket).reduce((a, b) => a + b, 0); delete old.basket; } // from the daily-truck days: crops are the money now
       if ((v.event?.kind as string) === 'grumpy') v.event = null; // that event was cut
+      const ups = (v as unknown as { upgrades?: Record<string, number> }).upgrades; // upgrades became gadgets: give back what they cost
+      if (ups) { for (const [u, n] of Object.entries(ups)) for (let i = 0; i < n; i++) v.coins += (u === 'fence' ? 30 : 40) * 2 ** i; delete (v as { upgrades?: unknown }).upgrades; }
       known = new Set(s.known);
       bubble = `Welcome back. Day ${v.day}.`;
       // once per calendar day, steady workers bring in a day's harvest; never in a daily village (fair scores)
@@ -173,12 +175,21 @@ function buildHere(crop: Crop) {
   menu = null;
 }
 
-const HIRE_MENU = -1, SHED_MENU = -3; // `menu` holds a plot index, or one of these
-const UPGRADE_NAME: Record<Upgrade, [string, string]> = {
-  tools: ['Sharp tools', 'fields grow 12% more'],
-  crates: ['Bigger crates', 'farmers grow 20% more of a crop they love'],
-  fence: ['Snack fence', 'animals eat and stomp 25% less'],
+let menuGadget: Gadget | null = null; // the gadget the GADGET_MENU is about
+const HIRE_MENU = -1, SHED_MENU = -3, GADGET_MENU = -4; // `menu` holds a plot index, or one of these
+/** Each gadget: its name, then its upside and its catch as short tags (no sentences to read). */
+const GADGET_TAG: Record<Gadget, [string, string, string]> = {
+  scarecrow: ['Scarecrow', 'No snacking', 'Grows ×0.8'],
+  sprinkler: ['Sprinkler', 'Grows ×2', 'Snow: ×0'],
+  radio: ['Radio', 'Work ×1.3', 'Rivals fight ×2'],
+  trough: ['Trough', 'Snackers eat hay', 'Costs 3/day'],
+  horseshoe: ['Horseshoe', 'Craving here ×3', 'Elsewhere ×1'],
+  beehive: ['Beehive', 'Fields around ×1.25', 'Its field ×0.5'], // around = left, right, above, below: tapping it lights them up
 };
+const gadgetIcon = (g: Gadget) => `<i class="gadget-icon" style="background-position:${GADGET_ORDER.indexOf(g) * 100 / (GADGET_ORDER.length - 1)}% 0"></i>`;
+const gadgetText = (g: Gadget) => `${gadgetIcon(g)} <b>${GADGET_TAG[g][0]}</b> <span class="up">${GADGET_TAG[g][1]}</span> <span class="down">${GADGET_TAG[g][2]}</span>`;
+/** A gadget standing on the map: drag it to another field, or onto grandpa's shelf. */
+const gadgetChip = (g: Gadget) => `<button class="gadget" data-gadget="${g}" aria-label="${GADGET_TAG[g][0]}: ${GADGET_TAG[g][1]}, ${GADGET_TAG[g][2]}">${gadgetIcon(g)}</button>`;
 
 /** The barn is where farmers are hired: an unknown animal each time. */
 function hireHere() {
@@ -217,7 +228,8 @@ function chip(a: Animal) {
   const crop = plot != null ? cropAt(plot) : null;
   if (!show && placed?.id === a.id && crop && since(placed.at) < PLACED_EMOTE) say = emotes([tasteEmote(a, crop)], -since(placed.at), 'fade');
   // today's craving: a thought bubble with the crop; it glows gold once the animal is on that crop (x2 today)
-  const want = !show && !over() && !lastChance ? cravings(v)[a.id] : undefined, met = want != null && crop === want;
+  const want = !show && !over() && !lastChance ? cravings(v)[a.id] : undefined;
+  const met = want != null && crop === want && (v.gadgets?.horseshoe == null || gadgetOn(v, assign[a.id]!) === 'horseshoe'); // a horseshoe elsewhere: no bonus
   const crave = want ? `<span class="crave ${met ? 'met' : ''}"><i style="background-image:url(sprites/crops/${want}-mature.png)"></i></span>` : '';
   return `<button class="chip ${selected === a.id ? 'sel' : ''}" data-animal="${a.id}" aria-label="${a.name} the ${a.species}${want ? `, craving ${CROP_NAME[want]}` : ''}">
     ${say}${crave}${sprite(a, row)}<span class="name">${a.name}</span></button>`;
@@ -273,7 +285,8 @@ function elders() {
   const mood = elderMood();
   const row = (who: 'grandma' | 'grandpa') => talking === who ? 1 : mood === 'cheer' ? 4 : mood === 'worried' ? 3 : 2;
   return `<div class="elders">${(['grandma', 'grandpa'] as const).map((who) =>
-    `<button class="elder" data-elder="${who}" aria-label="${who}"><span data-row="${row(who)}" style="background-image:url(sprites/${who}.png);--row:${row(who)};animation-delay:-${who === 'grandpa' ? 0.7 : 0}s"></span></button>`).join('')}</div>`;
+    `<button class="elder" data-elder="${who}" aria-label="${who}"><span data-row="${row(who)}" style="background-image:url(sprites/${who}.png);--row:${row(who)};animation-delay:-${who === 'grandpa' ? 0.7 : 0}s"></span></button>`).join('')}
+    <div class="shelf" data-shelf>${owned(v).filter((g) => v.gadgets![g] == null).map(gadgetChip).join('')}</div></div>`;
 }
 
 /** The end of the season as the front page of the local paper (after the fox has had his moment). */
@@ -318,8 +331,10 @@ function plotHtml(plot: number) {
     : [row('mature'), tastes.includes('likes') ? row('eaten') : row('mature'), row('mature'), tastes.includes('dislikes') ? row('trampled') : row('growing')];
   const ripe = show?.phase === 3 && show.left.has(plot) ? 'ripe' : '';
   const rain = !show && v.event?.kind === 'rain' && v.event.crop === p.crop ? 'rain' : '';
-  return `<div class="field ${selected !== null ? 'target' : ''} ${rain} ${ripe}" data-plot="${plot}" style="--r1:${rows[0]};--r2:${rows[1]};--r3:${rows[2]};--r4:${rows[3]}">
-    <span class="tag">${FIELD_NAME[p.crop]}</span><div class="crew">${here.map(chip).join('')}</div></div>`;
+  const hive = menu === GADGET_MENU && menuGadget === 'beehive' ? v.gadgets?.beehive : null; // tapped: light up the fields it helps
+  const buzz = hive != null && beside(hive, plot) ? 'buzz' : '';
+  return `<div class="field ${selected !== null ? 'target' : ''} ${rain} ${ripe} ${buzz}" data-plot="${plot}" style="--r1:${rows[0]};--r2:${rows[1]};--r3:${rows[2]};--r4:${rows[3]}">
+    <span class="tag">${FIELD_NAME[p.crop]}</span>${gadgetOn(v, plot) ? gadgetChip(gadgetOn(v, plot)!) : ''}<div class="crew">${here.map(chip).join('')}</div></div>`;
 }
 
 /** What the barn says when everyone is out working: a different line each day. */
@@ -355,10 +370,12 @@ function render() {
     : menu === HIRE_MENU
     ? `<div class="menu"><button data-act="hire-yes" ${v.coins < hireCost(v) ? 'disabled' : ''}>Hire for ${hireCost(v)}</button><button data-act="cancel">Not now</button></div>`
     : menu === SHED_MENU
-    ? `<div class="menu">${(Object.keys(UPGRADE_NAME) as Upgrade[]).map((u) => level(v, u) >= UPGRADE_MAX
-      ? `<button disabled>${UPGRADE_NAME[u][0]}: max</button>`
-      : `<button data-upgrade="${u}" ${v.coins < upgradeCost(v, u) ? 'disabled' : ''}>${UPGRADE_NAME[u][0]} ${'★'.repeat(level(v, u))}${'☆'.repeat(UPGRADE_MAX - level(v, u))}: ${upgradeCost(v, u)}</button>`).join('')}
+    ? `<div class="menu shed">${shedStock(v).map((g) => owned(v).includes(g)
+      ? `<button disabled>${gadgetText(g)}<span class="cost">✓</span></button>`
+      : `<button data-buy="${g}" ${v.coins < GADGETS[g].cost || owned(v).length >= GADGET_SLOTS ? 'disabled' : ''}>${gadgetText(g)}<span class="cost">${GADGETS[g].cost}</span></button>`).join('')}
       <button data-act="cancel">Not now</button></div>`
+    : menu === GADGET_MENU && menuGadget
+    ? `<div class="menu"><button data-give="${menuGadget}">Sell back for ${gadgetRefund(menuGadget)}</button><button data-act="cancel">Keep it</button></div>`
     : v.plots[menu].kind === 'field'
     ? `<div class="menu"><button data-act="sell">Sell for ${sellValue(v)}</button><button data-act="cancel">Keep it</button></div>`
     : `<div class="menu">${CROPS.map((c) =>
@@ -580,7 +597,7 @@ async function share() {
 }
 
 // Drag and drop: hold an animal and drag it to a field or the barn. A short tap still selects.
-let drag: { id: number; x: number; y: number; ghost: HTMLElement | null; over: HTMLElement | null } | null = null;
+let drag: { id: number; gadget?: Gadget; x: number; y: number; ghost: HTMLElement | null; over: HTMLElement | null } | null = null;
 let dragEndedAt = 0;
 
 /** The clue comes while you hover, before you let go: an emote over the dragged animal. */
@@ -613,6 +630,8 @@ document.addEventListener('pointerdown', (e) => {
   }
   const chipEl = (e.target as HTMLElement).closest<HTMLElement>('[data-animal]');
   if (chipEl && !seasonOver(v) && !show) drag = { id: Number(chipEl.dataset.animal), x: e.clientX, y: e.clientY, ghost: null, over: null };
+  const gadEl = (e.target as HTMLElement).closest<HTMLElement>('[data-gadget]');
+  if (gadEl && !over() && !show && !lastChance) drag = { id: -1, gadget: gadEl.dataset.gadget as Gadget, x: e.clientX, y: e.clientY, ghost: null, over: null };
 });
 
 document.addEventListener('pointermove', (e) => {
@@ -622,18 +641,22 @@ document.addEventListener('pointermove', (e) => {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return; // still a tap
     drag.ghost = document.createElement('div');
     drag.ghost.className = 'ghost';
-    drag.ghost.innerHTML = sprite(v.animals[drag.id], ROW.walk);
+    drag.ghost.innerHTML = drag.gadget ? gadgetIcon(drag.gadget) : sprite(v.animals[drag.id], ROW.walk);
     document.body.append(drag.ghost);
-    document.querySelector(`[data-animal="${drag.id}"]`)?.classList.add('lifted');
-    play(v.animals[drag.id].species, { volume: 0.7 });
+    document.querySelector(drag.gadget ? `[data-gadget="${drag.gadget}"]` : `[data-animal="${drag.id}"]`)?.classList.add('lifted');
+    play(drag.gadget ? 'tap' : v.animals[drag.id].species, { volume: 0.7 });
   }
   drag.ghost.style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 44}px)`;
-  const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-plot], [data-barn]') ?? null;
+  const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(drag.gadget ? '[data-plot], [data-shelf], .elders' : '[data-plot], [data-barn]') ?? null;
   if (under !== drag.over) {
     drag.over?.classList.remove('hover');
     under?.classList.add('hover');
     drag.over = under;
-    hoverHint(drag.id, under);
+    if (!drag.gadget) hoverHint(drag.id, under);
+    if (drag.gadget === 'beehive') { // the fields it would help from here
+      const at = under?.dataset.plot != null ? Number(under.dataset.plot) : -9;
+      document.querySelectorAll<HTMLElement>('.field.field').forEach((f) => f.classList.toggle('buzz', !f.matches('.locked, .empty') && beside(at, Number(f.dataset.plot))));
+    }
   }
 });
 
@@ -642,12 +665,14 @@ function endDrag(drop: boolean) {
   const d = drag;
   drag = null;
   document.querySelector('.lifted')?.classList.remove('lifted');
+  document.querySelectorAll('.buzz').forEach((f) => f.classList.remove('buzz'));
   if (!d?.ghost) return; // it was a tap: the click handler takes it
   d.ghost.remove();
   dragEndedAt = performance.now();
   if (drop && d.over) {
     const plot = d.over.dataset.plot;
-    place(d.id, plot != null ? Number(plot) : null);
+    if (d.gadget) { if (moveGadget(v, d.gadget, plot != null ? Number(plot) : null)) { play('drop'); bubble = ''; } }
+    else place(d.id, plot != null ? Number(plot) : null);
     save();
   }
   render();
@@ -662,7 +687,9 @@ document.addEventListener('click', (e) => {
   const act = el.closest<HTMLElement>('[data-act]')?.dataset.act;
   const crop = el.closest<HTMLElement>('[data-build]')?.dataset.build as Crop | undefined;
   const elder = el.closest<HTMLElement>('[data-elder]')?.dataset.elder as 'grandma' | 'grandpa' | undefined;
-  const upgrade = el.closest<HTMLElement>('[data-upgrade]')?.dataset.upgrade as Upgrade | undefined;
+  const buy = el.closest<HTMLElement>('[data-buy]')?.dataset.buy as Gadget | undefined;
+  const give = el.closest<HTMLElement>('[data-give]')?.dataset.give as Gadget | undefined;
+  const gadget = el.closest<HTMLElement>('[data-gadget]')?.dataset.gadget as Gadget | undefined;
   const chipEl = el.closest<HTMLElement>('[data-animal]');
   const plotEl = el.closest<HTMLElement>('[data-plot]');
   const inBarn = !!el.closest('[data-barn]');
@@ -693,9 +720,11 @@ document.addEventListener('click', (e) => {
   if (elder && !show) { // tap the old couple: they mumble something that fits how things are going
     const pool = ELDER_LINES[elder][elderMood()];
     bubble = `<b>${elder === 'grandma' ? 'Grandma' : 'Grandpa'}:</b> "${pool[Math.floor(Math.random() * pool.length)]}"`;
-    if (elder === 'grandpa' && !seasonOver(v)) { // grandpa's tool shed: upgrades for crops
+    if (elder === 'grandpa' && !seasonOver(v)) { // grandpa's shed: 3 gadgets, new stock on days 1, 6 and 11
       menu = SHED_MENU;
-      bubble += ` <small>His shed: ${(Object.keys(UPGRADE_NAME) as Upgrade[]).map((u) => `<b>${UPGRADE_NAME[u][0]}</b>: ${UPGRADE_NAME[u][1]}`).join('; ')}. Spend wisely: every crop spent is one less for the fox!</small>`;
+      const restock = Math.ceil(v.day / 5) * 5 + 1;
+      bubble += owned(v).length >= GADGET_SLOTS ? ' <small>Both slots full: tap a gadget to sell it back.</small>'
+        : restock <= SEASON_DAYS ? ` <small>New stock on day ${restock}.</small>` : '';
     }
     play(elder);
     talking = elder; clearTimeout(talkTimer);
@@ -729,10 +758,12 @@ document.addEventListener('click', (e) => {
     else { menu = HIRE_MENU; play('tap'); bubble = v.animals.length >= MAX_FARMERS ? 'The barn is full. No more room for farmers.' : `Hire a new farmer for <b>${hireCost(v)}</b>? You won't know what they like until you try.`; }
   }
   else if (act === 'hire-yes') { menu = null; hireHere(); }
-  else if (upgrade) {
-    if (buyUpgrade(v, upgrade)) { play('build'); bubble = `<b>Grandpa:</b> "${UPGRADE_NAME[upgrade][0]}, level ${level(v, upgrade)}. Now ${UPGRADE_NAME[upgrade][1]}!"`; }
+  else if (buy) {
+    if (buyGadget(v, buy)) { play('build'); bubble = gadgetText(buy); } // it waits on grandpa's shelf: drag it to a field
     menu = null;
   }
+  else if (give) { const got = sellGadget(v, give); play('coins'); bubble = `+${got}`; menu = null; menuGadget = null; }
+  else if (gadget) { play('tap'); bubble = gadgetText(gadget); menu = GADGET_MENU; menuGadget = gadget; } // tap a gadget: what it does, and sell it back
   else if (act === 'koi') { // a little plop and a ring on the water where it was tapped
     play('drop', { volume: 0.6 });
     const pond = document.querySelector('.pond')!, r = pond.getBoundingClientRect(), k = el.closest('.koi')!.getBoundingClientRect();

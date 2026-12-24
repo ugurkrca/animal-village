@@ -307,6 +307,24 @@
     .menu { margin-bottom: 6px; padding: 5px; display: flex; flex-wrap: wrap; gap: 5px; }
     .menu button { flex: 1 1 40%; min-height: 40px; padding: 6px; font: inherit; font-size: 13px; border: 2px solid #3b2f22; background: #fff; border-radius: 6px; }
     .menu button:disabled { opacity: .4; }
+    /* grandpa's gadgets: on a field (bottom-left corner), on his shelf, and in his shop */
+    .gadget-icon { display: inline-block; width: 36px; height: 36px; vertical-align: middle; background: url(sprites/gadgets.png) 0 0 / 600% 100% no-repeat; image-rendering: pixelated; }
+    .gadget { position: absolute; left: 0; bottom: 0; z-index: 1; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; filter: drop-shadow(0 2px 0 #3b2f2255); }
+    .gadget.lifted { opacity: .35; }
+    .field.buzz { outline: 3px dashed #ffd23f; outline-offset: 2px; border-radius: 14px; } /* a field the beehive helps */
+    .shelf { position: absolute; right: 100%; bottom: -6px; display: flex; }
+    .shelf .gadget { position: static; animation: shelf-hop 1.2s ease-in-out infinite; } /* waiting to be dragged to a field */
+    @keyframes shelf-hop { 0%, 60%, 100% { translate: 0 0; } 30% { translate: 0 -6px; } }
+    @media (prefers-reduced-motion: reduce) { .shelf .gadget { animation: none; } }
+    .shelf.hover, .elders.hover { outline: 3px dashed #ffe27a; outline-offset: 2px; border-radius: 8px; }
+    .menu.shed button { flex: 1 1 100%; display: flex; align-items: center; gap: 6px; text-align: left; min-height: 44px; }
+    .menu.shed .gadget-icon { width: 32px; height: 32px; flex: none; }
+    .menu.shed .cost { margin-left: auto; font-weight: bold; }
+    .menu.shed .give { flex: 1 1 40%; }
+    .up { color: #2e7d32; font-size: 12px; }
+    .down { color: #b23b2e; font-size: 12px; }
+    .up::before { content: '▲'; font-size: 9px; margin-right: 2px; }
+    .down::before { content: '▼'; font-size: 9px; margin-right: 2px; }
     /* message + main button pinned to the bottom of the screen, always in reach */
     .dock { position: sticky; bottom: 0; z-index: 7; margin: 4px -8px 0; padding: 6px 8px calc(env(safe-area-inset-bottom) + 8px);
       background: linear-gradient(rgba(70, 110, 50, 0), rgba(70, 110, 50, .85) 22%); }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { survivalRate } from './bots';
-import { awayBonus, build, clearLand, hire, hireCost, MAX_FARMERS, dailySeed, endDay, fieldCost, landCost, makeVillage, runDay, seasonOver, sellField, sellValue, rescueValue, cravings, CRAVE_BONUS, worth, foxPaid, nextSeason, FOX, buyUpgrade, upgradeCost, level } from './sim';
+import { awayBonus, build, clearLand, hire, hireCost, MAX_FARMERS, dailySeed, endDay, fieldCost, landCost, makeVillage, runDay, seasonOver, sellField, sellValue, rescueValue, cravings, CRAVE_BONUS, worth, foxPaid, nextSeason, FOX, shedStock, buyGadget, moveGadget, sellGadget, GADGETS, CROPS, type Gadget, type Crop } from './sim';
 
 /** A village with two farmers (corn and apple fields, a second farmer hired), store emptied again. */
 function twoFarmers(seed: number) {
@@ -87,7 +87,7 @@ describe('village', () => {
     const careful = run('careful'), careless = run('careless'), greedy = run('greedy'), spammer = run('spammer');
     expect(careful).toBeGreaterThan(0.75);
     expect(careless).toBeLessThan(careful / 2); // listening matters
-    expect(greedy).toBeLessThan(careful - 0.2); // saving matters
+    expect(greedy).toBeLessThan(careful - 0.15); // saving matters (gadgets capped at 2 make blind spending less wasteful than old upgrades)
     expect(spammer).toBe(0); // just pressing End day never works
   });
 
@@ -116,23 +116,50 @@ describe('village', () => {
     expect(worth(v)).toBe(v.coins);
   });
 
-  it("grandpa's shed: upgrades cost coins, double in price, stop at level 3, and make fields grow more", () => {
+  it("grandpa's gadgets: stock rotates, 2 slots, one per field, and each has its upside and its catch", () => {
     const v = makeVillage(3);
-    const before = runDay(v, { 0: 0 })[0].produced;
-    v.coins = 1000;
-    expect(upgradeCost(v, 'tools')).toBe(40);
-    expect(buyUpgrade(v, 'tools')).toBe(true);
-    expect([v.coins, level(v, 'tools'), upgradeCost(v, 'tools')]).toEqual([960, 1, 80]);
-    expect(runDay(v, { 0: 0 })[0].produced).toBeGreaterThan(before);
-    const lover = v.animals[0], crop = (['corn', 'carrot', 'apple', 'bean'] as const).find((c) => lover.tastes[c] === 'likes')!;
-    v.plots[0] = { kind: 'field', crop };
-    const loved = runDay(v, { 0: 0 })[0].produced;
-    v.upgrades = { ...v.upgrades, crates: 1 };
-    expect(runDay(v, { 0: 0 })[0].produced).toBeGreaterThan(loved); // bigger crates: more from a crop they love
-    buyUpgrade(v, 'tools'); buyUpgrade(v, 'tools');
-    expect(buyUpgrade(v, 'tools')).toBe(false); // maxed
-    v.coins = 0;
-    expect(buyUpgrade(v, 'crates')).toBe(false); // can't afford
+    v.coins = 1000; v.event = null;
+    build(v, 1, 'apple'); build(v, 2, 'carrot');
+    const stocks = [1, 6, 11].map((day) => { v.day = day; return shedStock(v).join(); });
+    expect(new Set(stocks).size).toBeGreaterThan(1); // new stock every 5 days
+    v.day = 1;
+    expect(shedStock(v)).toHaveLength(3);
+    const [a, b, c] = shedStock(v);
+    expect(buyGadget(v, a)).toBe(true);
+    expect(buyGadget(v, a)).toBe(false); // own it already
+    expect(buyGadget(v, b)).toBe(true);
+    expect(buyGadget(v, c)).toBe(false); // both slots full
+    expect([v.gadgets![a], v.gadgets![b]]).toEqual([null, null]); // they wait on grandpa's shelf
+    moveGadget(v, a, 1); moveGadget(v, b, 0);
+    expect(moveGadget(v, a, 5)).toBe(false); // only on a field
+    moveGadget(v, b, 1);
+    expect([v.gadgets![a], v.gadgets![b]]).toEqual([0, 1]); // one per field: b moved onto a's field, a took b's
+    sellField(v, 1);
+    expect(v.gadgets![b]).toBe(null); // its field was sold: back to the shed
+    const coins = v.coins;
+    expect(sellGadget(v, b)).toBe(Math.floor(GADGETS[b].cost / 2)); // sold back for half
+    expect([v.coins - coins, b in v.gadgets!, buyGadget(v, c)]).toEqual([GADGETS[b].cost / 2 | 0, false, true]); // room again
+
+    // each gadget's effect on one animal alone on field 0, compared with no gadget
+    const w = makeVillage(5);
+    w.event = null; w.day = 1; // day 1: no cravings
+    const pig = w.animals[0];
+    const crop = (t: string) => CROPS.find((c) => pig.tastes[c] === t)!;
+    const day = (g: Gadget | null, c: Crop, at = 0) => {
+      w.plots[0] = { kind: 'field', crop: c }; w.plots[1] = { kind: 'field', crop: c };
+      w.gadgets = g ? { [g]: at } : {};
+      return runDay(w, { [pig.id]: 0 })[0];
+    };
+    const steady = day(null, crop('wontEat')), snacked = day(null, crop('likes'));
+    expect(snacked.eaten).toBeGreaterThan(0);
+    expect(day('scarecrow', crop('likes')).eaten).toBe(0);
+    expect(day('scarecrow', crop('wontEat')).produced).toBeLessThan(steady.produced);
+    expect(day('sprinkler', crop('wontEat')).produced).toBe(steady.produced * 2);
+    w.event = { kind: 'snow' }; expect(day('sprinkler', crop('wontEat')).produced).toBe(0); w.event = null;
+    expect(day('radio', crop('wontEat')).produced).toBeGreaterThan(steady.produced);
+    expect(day('trough', crop('likes')).eaten).toBe(3); // eats from the trough: a flat 3
+    expect(day('beehive', crop('wontEat')).produced).toBeLessThan(steady.produced); // its own field works half
+    expect(day('beehive', crop('wontEat'), 1).produced).toBeGreaterThan(steady.produced); // the field beside it: +25%
   });
 
   it('the fox collects at the end of a season and comes back next season for more', () => {

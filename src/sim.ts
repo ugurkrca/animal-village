@@ -44,7 +44,8 @@ export interface Village {
   coins: number; // crops in the basket: they are the money (fields, farmers, land and upgrades cost crops); the truck takes them to the fox on the last day
   season: number; // 1, 2, ... each won season the fox comes back for more
   foxPrice: number; // what the fox wants on the last day of this season
-  upgrades?: Partial<Record<Upgrade, number>>; // grandpa's shed: levels bought (missing = 0)
+  /** Grandpa's gadgets you own, each on a field (plot index) or waiting in the shed (null). At most GADGET_SLOTS. */
+  gadgets?: Partial<Record<Gadget, number | null>>;
   /** This season, for the newspaper: crops each farmer grew (by animal id). */
   made?: number[];
   plots: Plot[];
@@ -67,24 +68,57 @@ const SNOW_GROWTH = 0.7;
 const EVENT_CHANCE = 1 / 3;
 const SELL_RATE = 0.5, MARKET_SELL_RATE = 0.8;
 /** The fox's price: FOX_BASE in season 1; each later season it grows, and more so the bigger the farm. Exported for balance scripts. */
-export const FOX = { base: 460, perSeason: 2, perSize: 0.1 }; // bots (following cravings): careful wins seasons 1-3 ~80/68/51%, careless ~26%, spending everything ~29%
+export const FOX = { base: 460, perSeason: 1.4, perSize: 0.1 }; // bots (cravings, gadgets): careful wins seasons 1-3 ~81/71/59%, spending everything ~61%, random ~6%
 const FESTIVAL_FRIEND_BONUS = 1.6;
 
-/** Grandpa's shed: each upgrade has 3 levels, each level twice the price of the last. Exported for balance scripts. */
-export const UPGRADES = {
-  tools: { base: 40, per: 0.12 }, // fields grow 12% more per level
-  crates: { base: 40, per: 0.2 }, // farmers on a crop they love grow 20% more per level
-  fence: { base: 30, per: 0.25 }, // animals eat and trample 25% less per level
+/** Grandpa's gadgets: each sits on one field and changes only that field, and each has a catch. Exported for balance scripts. */
+export const GADGETS = {
+  scarecrow: { cost: 40 }, // nobody snacks on its field, but the field grows 20% less
+  sprinkler: { cost: 60 }, // its field grows double every day, but nothing at all on snow days
+  radio: { cost: 50 }, // everyone on its field works +30%, but rivals there fight twice as hard
+  trough: { cost: 30 }, // snackers on its field eat from the trough instead: 3 crops a day when anyone does
+  horseshoe: { cost: 40 }, // a craving met on its field pays x3, but cravings met anywhere else pay nothing extra
+  beehive: { cost: 50 }, // the fields beside it grow +25%, but animals on its own field work half
 };
-export type Upgrade = keyof typeof UPGRADES;
-export const UPGRADE_MAX = 3;
-export const level = (v: Village, u: Upgrade) => v.upgrades?.[u] ?? 0;
-export const upgradeCost = (v: Village, u: Upgrade) => UPGRADES[u].base * 2 ** level(v, u);
-export function buyUpgrade(v: Village, u: Upgrade): boolean {
-  const cost = upgradeCost(v, u);
-  if (level(v, u) >= UPGRADE_MAX || v.coins < cost) return false;
-  v.coins -= cost;
-  v.upgrades = { ...v.upgrades, [u]: level(v, u) + 1 };
+export type Gadget = keyof typeof GADGETS;
+export const GADGET_ORDER = Object.keys(GADGETS) as Gadget[]; // = the columns of sprites/gadgets.png
+export const GADGET_SLOTS = 2;
+const SCARECROW_GROWTH = 0.8, RADIO_BONUS = 1.3, TROUGH_FEED = 3, HORSESHOE_CRAVE = 3, BEE_BONUS = 1.25, BEE_OWN = 0.5;
+const STOCK = 3, RESTOCK_DAYS = 5;
+const PLOT_COLS = 3; // the farm's plots are a 3-wide grid
+export const owned = (v: Village) => GADGET_ORDER.filter((g) => g in (v.gadgets ?? {}));
+/** The gadget standing on a plot, if any. */
+export const gadgetOn = (v: Village, plot: number) => owned(v).find((g) => v.gadgets![g] === plot);
+/** Plots touching side by side: left, right, above or below (not corners). */
+export const beside = (a: number, b: number) => (Math.abs(a - b) === 1 && Math.floor(a / PLOT_COLS) === Math.floor(b / PLOT_COLS)) || Math.abs(a - b) === PLOT_COLS;
+/** What grandpa has in his shed to sell: 3 of the gadgets, new stock every 5 days (days 1, 6, 11). Same village and day: same stock. */
+export function shedStock(v: Village): Gadget[] {
+  const r = rng(v.seed * 733 + v.season * 9001 + Math.floor((v.day - 1) / RESTOCK_DAYS) * 37), pool = [...GADGET_ORDER], out: Gadget[] = [];
+  while (out.length < STOCK) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  return out;
+}
+/** Buys a gadget in stock: it waits on grandpa's shelf until you put it on a field. */
+export function buyGadget(v: Village, g: Gadget): boolean {
+  if (g in (v.gadgets ?? {}) || owned(v).length >= GADGET_SLOTS || !shedStock(v).includes(g) || v.coins < GADGETS[g].cost) return false;
+  v.coins -= GADGETS[g].cost;
+  v.gadgets = { ...v.gadgets, [g]: null };
+  return true;
+}
+/** What grandpa pays to take a gadget back: half its price, like selling a field. */
+export const gadgetRefund = (g: Gadget) => Math.floor(GADGETS[g].cost / 2);
+/** Sells a gadget back to grandpa for half its price; returns the crops you got. */
+export function sellGadget(v: Village, g: Gadget): number {
+  if (!(g in (v.gadgets ?? {}))) return 0;
+  delete v.gadgets![g];
+  v.coins += gadgetRefund(g);
+  return gadgetRefund(g);
+}
+/** Moves a gadget onto a field (one per field: a gadget already there swaps places) or into the shed (null). */
+export function moveGadget(v: Village, g: Gadget, plot: number | null): boolean {
+  if (!(g in (v.gadgets ?? {})) || (plot !== null && v.plots[plot]?.kind !== 'field')) return false;
+  const other = plot === null ? undefined : gadgetOn(v, plot);
+  if (other && other !== g) v.gadgets![other] = v.gadgets![g]!;
+  v.gadgets![g] = plot;
   return true;
 }
 
@@ -169,7 +203,7 @@ export const foxPaid = (v: Village) => worth(v) >= v.foxPrice;
 /** The fox's price for next season: it grows each season, and more so the bigger the farm. */
 export function nextFoxPrice(v: Village): number {
   const size = v.plots.filter((p) => p.kind === 'field').length + v.animals.length
-    + Object.values(v.upgrades ?? {}).reduce((s, n) => s + (n ?? 0), 0); // upgrades make the farm worth more to him too
+    + owned(v).length; // gadgets make the farm worth more to him too
   return Math.round(FOX.base * FOX.perSeason ** v.season * (1 + FOX.perSize * Math.max(0, size - 2)));
 }
 
@@ -231,6 +265,8 @@ export function sellField(v: Village, plot: number): number {
   const gain = sellValue(v);
   v.coins += gain;
   v.plots[plot] = { kind: 'empty' };
+  const g = gadgetOn(v, plot);
+  if (g) v.gadgets![g] = null; // its gadget goes back to the shed
   v.built = Math.max(0, v.built - 1); // the next field costs what this one did
   return gain;
 }
@@ -279,27 +315,34 @@ export function runDay(v: Village, assign: Assignment): FieldResult[] {
     const here = new Set(v.animals.filter((a) => assign[a.id] === plot).map((a) => a.id));
     let produced = 0, eaten = 0;
     const workers: WorkerResult[] = [];
-    const ev = v.event, crave = cravings(v);
+    const ev = v.event, crave = cravings(v), g = gadgetOn(v, plot), shoe = v.gadgets?.horseshoe;
+    const bees = v.gadgets?.beehive != null && beside(v.gadgets.beehive, plot);
+    let fed = false; // the trough fed someone today
     for (const id of here) {
       const a = v.animals[id];
       const withFriend = here.has(a.friend), withRival = here.has(a.rival);
       let made = BASE * OUTPUT[a.tastes[crop]];
       if (withFriend) made *= ev?.kind === 'festival' ? FESTIVAL_FRIEND_BONUS : FRIEND_BONUS;
       if (withRival) made *= RIVAL_PENALTY;
-      if (ev?.kind === 'rain' && ev.crop === crop) made *= 2;
+      const rain = ev?.kind === 'rain' && ev.crop === crop;
+      if (rain || g === 'sprinkler') made *= 2; // a sprinkler on a rainy field: still just double
       const craved = crave[id] === crop;
-      if (craved) made *= CRAVE_BONUS;
-      made *= 1 + UPGRADES.tools.per * level(v, 'tools');
+      if (craved) made *= shoe == null ? CRAVE_BONUS : g === 'horseshoe' ? HORSESHOE_CRAVE : 1;
+      if (g === 'scarecrow') made *= SCARECROW_GROWTH;
+      if (g === 'radio') made *= withRival ? RADIO_BONUS * RIVAL_PENALTY : RADIO_BONUS;
+      if (g === 'beehive') made *= BEE_OWN;
+      if (bees) made *= BEE_BONUS;
       const taste = a.tastes[crop];
-      if (taste === 'likes') made *= 1 + UPGRADES.crates.per * level(v, 'crates');
       let ate = taste === 'dislikes' ? TRAMPLES : taste !== 'likes' ? 0 : withFriend && v.animals[a.friend].tastes[crop] === 'likes' ? EATS * 2 : EATS;
       if (ev?.kind === 'heat' && taste === 'likes') ate *= 2;
       if (ev?.kind === 'snow') { made *= SNOW_GROWTH; if (taste === 'likes') ate = 0; }
-      ate = Math.round(ate * (1 - UPGRADES.fence.per * level(v, 'fence')));
+      if (ev?.kind === 'snow' && g === 'sprinkler') made = 0; // frozen
+      if (taste === 'likes' && ate > 0 && (g === 'scarecrow' || g === 'trough')) { fed ||= g === 'trough'; ate = 0; }
       produced += made;
       eaten += ate;
       workers.push({ id, out: Math.round(made), ate, withFriend, withRival, craved });
     }
+    if (fed) eaten += TROUGH_FEED;
     produced = Math.round(produced);
     eaten = Math.min(eaten, produced);
     out.push({ plot, crop, produced, eaten, net: produced - eaten, workers });

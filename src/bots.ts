@@ -5,8 +5,8 @@
 //   spammer:  places at random, never builds, just ends days
 import {
   CRAVE_BONUS, CROPS, FIELD_CAP, cravings, MAX_FARMERS, SEASON_DAYS, build, canPlace, clearLand, endDay, fieldCost, hire, hireCost, landCost,
-  makeVillage, rng, sellField, worth, level, upgradeCost, buyUpgrade, UPGRADE_MAX,
-  type Assignment, type Crop, type Taste, type Village,
+  makeVillage, rng, sellField, worth, GADGETS, GADGET_SLOTS, buyGadget, moveGadget, owned, runDay, shedStock,
+  type Assignment, type Crop, type Gadget, type Taste, type Village,
 } from './sim';
 
 export type Policy = 'careful' | 'greedy' | 'careless' | 'spammer';
@@ -43,7 +43,7 @@ function shop(v: Village, chooseCrop: () => Crop, ok: () => boolean, r: () => nu
       v.coins >= hireCost(v) && v.animals.length < MAX_FARMERS && 'hire',
       empty >= 0 && v.coins >= fieldCost(v) && 'build',
       empty < 0 && locked >= 0 && v.coins >= landCost(v) && 'clear',
-      ...(['tools', 'crates', 'fence'] as const).filter((u) => level(v, u) < UPGRADE_MAX && v.coins >= upgradeCost(v, u)).map((u) => `up:${u}`),
+      ...(owned(v).length < GADGET_SLOTS ? shedStock(v).filter((g) => !owned(v).includes(g) && v.coins >= GADGETS[g].cost).map((g) => `gad:${g}`) : []),
     ].filter(Boolean) as string[];
     if (!options.length) return;
     let act: string;
@@ -54,14 +54,36 @@ function shop(v: Village, chooseCrop: () => Crop, ok: () => boolean, r: () => nu
       const room = v.plots.filter((p) => p.kind === 'field').length * FIELD_CAP - placed;
       act = idle === 0 && room > 0 && options.includes('hire') ? 'hire'
         : options.includes('build') ? 'build' : options.includes('clear') ? 'clear'
-        : options.find((o) => o.startsWith('up:')) ?? ''; // spare coins go to grandpa's shed
+        : options.find((o) => o.startsWith('gad:') && helps(v, o.slice(4) as Gadget)) ?? ''; // spare crops: a gadget, if it pays here
       if (!act) return;
     }
-    if (act.startsWith('up:')) buyUpgrade(v, act.slice(3) as 'tools');
+    if (act.startsWith('gad:')) buyGadget(v, act.slice(4) as Gadget);
     else if (act === 'hire') hire(v);
     else if (act === 'build') build(v, empty, chooseCrop());
     else clearLand(v, locked);
   }
+}
+
+const net = (v: Village, a: Assignment) => runDay(v, a).reduce((s, f) => s + f.net, 0);
+/** Puts each gadget on the field where today's crew makes the most with it (or back in the shed if it only hurts). */
+function placeGadgets(v: Village, assign: Assignment) {
+  for (const g of owned(v)) {
+    let best = v.gadgets![g] ?? null, top = -Infinity;
+    for (const plot of [null, ...v.plots.keys()]) {
+      if (!moveGadget(v, g, plot)) continue;
+      const n = net(v, assign);
+      if (n > top) { top = n; best = plot; }
+    }
+    moveGadget(v, g, best);
+  }
+}
+/** Would this gadget, well placed, have paid for itself over the rest of the season at today's crew? */
+function helps(v: Village, g: Gadget): boolean {
+  const w = structuredClone(v), assign = knowing(w), before = net(w, assign);
+  w.coins += GADGETS[g].cost;
+  if (!buyGadget(w, g)) return false;
+  placeGadgets(w, assign);
+  return (net(w, assign) - before) * (SEASON_DAYS - v.day) > GADGETS[g].cost;
 }
 
 const score = (v: Village, c: Crop) => v.animals.reduce((s, a) => s + VALUE[a.tastes[c]], 0);
@@ -71,6 +93,7 @@ export function playSeason(seed: number, policy: Policy, days = SEASON_DAYS, v: 
   const r = rng(seed * 31 + 7);
   while (v.day <= days) {
     const assign = policy === 'careful' || policy === 'greedy' ? knowing(v) : random(v, r);
+    if (policy === 'careful' || policy === 'greedy') placeGadgets(v, assign);
     // on the last day, careful cashes in fields nobody is working
     if (policy === 'careful' && v.day === days) v.plots.forEach((p, plot) => {
       if (p.kind === 'field' && !Object.values(assign).includes(plot)) sellField(v, plot);

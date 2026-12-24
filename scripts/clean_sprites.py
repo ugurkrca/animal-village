@@ -165,6 +165,8 @@ def main():
     save(reduce_palette(to_art_pixels(SRC / 'emotes.png', 3, 2, 32), 24), OUT / 'emotes.png')
     # the morning event's sky icon: rain, heat, market, festival, snow. Strict key: the drops and snowflake are pale blue
     save(reduce_palette(to_art_pixels(SRC / 'events.png', 5, 1, 48, strict=True), 32), OUT / 'events.png')
+    # grandpa's gadgets, placed on fields: scarecrow, sprinkler, radio, trough, horseshoe, beehive. Strict key: blue water
+    save(reduce_palette(to_art_pixels(SRC / 'gadgets.png', 6, 1, 48, strict=True), 32), OUT / 'gadgets.png')
     save(farm_map(SRC / 'farm-map.png'), OUT / 'terrain' / 'farm.png')
     for name, tile in crop_stages(SRC / 'crops-stages.png').items():
         save(tile, OUT / 'crops' / f'{name}.png')

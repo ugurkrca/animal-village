@@ -237,3 +237,36 @@ behind them. Sad, but warm and hopeful, not dark.
 
 DO NOT: no text, no letters, no anti-aliasing or blur.
 ```
+
+### Gadgets (6 icons, one row)
+
+Attach: public/sprites/events.png (style), art/source/emotes.png (style). Cleaned with cell 48, strict=True (sprinkler water is blue).
+
+```
+Create a pixel-art SPRITE SHEET of 6 small farm gadget icons for a cozy
+farming game, in exactly the same style as the attached icon sheets:
+chunky pixel art, dark brown outlines (#3B2F22), soft warm colours, simple
+readable shapes, no anti-aliasing, no blur.
+
+Layout: ONE row of 6 icons, left to right, each centred in its own equal
+square cell, all the same size, with clear space between them. Each icon
+fills most of its cell and stands on its own: no ground, no shadows
+reaching into other cells. Background: flat pure cyan #00FFFF everywhere,
+no gradients, no texture. Do not use cyan anywhere in the icons.
+
+1. Scarecrow: a small scarecrow on a wooden post, straw hat, patched
+   shirt, straw sticking out of the sleeves, friendly stitched smile.
+2. Sprinkler: a little brass garden sprinkler on a spike, spraying a
+   few arcs of DARK BLUE water drops (not cyan).
+3. Radio: an old wooden farmhouse radio with a round speaker, two knobs
+   and a little antenna, with two tiny music notes floating up.
+4. Trough: a small wooden feeding trough on short legs, filled with
+   hay and a few vegetables.
+5. Horseshoe: a shiny golden lucky horseshoe, open end up, with a tiny
+   four-leaf clover tied to it and two small sparkles.
+6. Beehive: a classic straw skep beehive (dome of coiled straw) with a
+   small dark entrance hole and two cute bees buzzing around it.
+
+DO NOT: no text, no letters, no numbers, no cyan inside the icons, no
+anti-aliasing, no blur, no extra icons.
+```
