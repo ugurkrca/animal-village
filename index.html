@@ -90,13 +90,23 @@
     .chip.sel .sprite { filter: drop-shadow(2px 0 #ffe27a) drop-shadow(-2px 0 #ffe27a) drop-shadow(0 2px #ffe27a) drop-shadow(0 -2px #ffe27a); }
     @media (prefers-reduced-motion: reduce) { .sprite { animation: none; } }
 
-    .barn { position: absolute; left: 4%; right: 61%; top: 71%; flex-wrap: wrap; display: flex; align-items: flex-start; gap: 4px; border-radius: 8px; }
+    .barn { position: absolute; left: calc(22% - 48px); top: calc(86% - 52px); width: 96px; height: 96px; border-radius: 8px; z-index: 2; } /* centred on the map's dirt yard */
     .barn-art { position: relative; flex: none; width: 96px; height: 96px; padding: 0; border: 0; cursor: pointer; background: url(sprites/barn.png) 0 0 / 96px; }
-    .barn-art .sign { position: absolute; top: 2px; right: -6px; font: bold 11px/1.2 ui-monospace, Menlo, monospace; color: #3b2f22; white-space: nowrap;
+    .barn-art .sign { position: absolute; top: 2px; left: -6px; /* left corner: animals stand on the right */ font: bold 11px/1.2 ui-monospace, Menlo, monospace; color: #3b2f22; white-space: nowrap;
       background: #ffe27a; border: 2px solid #3b2f22; border-radius: 5px; padding: 1px 5px; box-shadow: 0 2px 0 #3b2f22; }
     .barn-art:active { translate: 0 1px; }
     /* the market truck idles on the path: engine shudder and exhaust puffs; once loaded it honks and drives off down-left */
-    .truck { position: absolute; left: 40%; top: 69%; width: 112px; height: 112px; padding: 0; border: 0; background: none; cursor: pointer; }
+    /* the koi swims an oval in the open water of the pond (right of the truck) */
+    .pond { position: absolute; left: 69%; top: 80%; width: 22%; height: 12%; pointer-events: none; }
+    .koi { position: absolute; width: 24px; height: 12px; padding: 0; border: 0; pointer-events: auto; cursor: pointer;
+      background: url(sprites/koi.png) 0 0 / 48px 12px; image-rendering: pixelated; opacity: .92;
+      offset-path: ellipse(42% 36% at 50% 50%); offset-rotate: auto; animation: swim 16s linear infinite, koi-tail .45s steps(1) infinite; }
+    @keyframes swim { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+    @keyframes koi-tail { 50% { background-position: -24px 0; } }
+    .ripple { position: absolute; width: 6px; height: 6px; margin: -3px; border: 2px solid #ffffffcc; border-radius: 50%; animation: ripple .9s ease-out forwards; pointer-events: none; }
+    @keyframes ripple { to { transform: scale(6, 4); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .koi { animation: none; } }
+    .truck { position: absolute; left: 39%; top: 68%; width: 112px; height: 112px; padding: 0; border: 0; background: none; cursor: pointer; }
     .truck .body { display: block; width: 112px; height: 112px; background: url(sprites/truck.png) 0 0 / 224px 112px; image-rendering: pixelated; animation: idle-shake .16s steps(2) infinite; }
     .truck .body.loaded { background-position-x: -112px; }
     @keyframes idle-shake { 50% { translate: 0 1px; } }
@@ -163,7 +173,7 @@
     .paper .end-actions .big { font-family: ui-monospace, Menlo, monospace; }
     @media (prefers-reduced-motion: reduce) { .comic .page, .comic .speech, .paper { animation: none; } }
     @media (prefers-reduced-motion: reduce) { .truck .body, .truck::before, .truck::after, .fox { animation: none; } }
-    .barn .crew { justify-content: flex-start; padding-top: 18px; }
+    .barn .crew { position: absolute; left: 82px; bottom: -4px; width: 104px; justify-content: flex-start; flex-wrap: wrap-reverse; } /* idle animals stand right beside the barn; more stack upward */
     .barn small { background: #fff9ebdd; padding: 2px 6px; border-radius: 4px; margin-bottom: 8px; }
     /* the empty barn talks: a speech bubble that bobs, pointing at the barn */
     .empty-barn { position: relative; font-weight: bold; border: 2px solid #3b2f22; border-radius: 8px !important; padding: 4px 8px !important;

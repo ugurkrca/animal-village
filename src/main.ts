@@ -229,6 +229,10 @@ function fox() {
   if (seasonOver(v) && !show) return since(foxIn) < 0 ? '' : foxPaid(v) ? (since(foxIn) < FOX_TANTRUM ? anim('mad', foxIn) : '') : '<div class="fox gloat"></div>';
   return foxAt && since(foxAt) < FOX_VISIT && !show ? anim('visit', foxAt) : '';
 }
+/** A koi circles the pond. Re-renders resume its swim where it was (from the clock), so it never jumps. */
+const KOI_LAP = 16;
+const koi = () => `<div class="pond"><button class="koi" data-act="koi" aria-label="A koi fish" style="animation-delay:-${(performance.now() / 1000 % KOI_LAP).toFixed(2)}s,0s"></button></div>`;
+
 function elders() {
   const mood = elderMood();
   const row = (who: 'grandma' | 'grandpa') => talking === who ? 1 : mood === 'cheer' ? 4 : mood === 'worried' ? 3 : 2;
@@ -346,7 +350,7 @@ function render() {
     <div class="farm"><div class="fence"></div>
       <div class="fields">${v.plots.map((_, i) => plotHtml(i)).join('')}</div>
       <div class="barn" data-barn><button class="barn-art" data-act="hire" aria-label="Hire a farmer for ${hireCost(v)} crops">${done ? '' : `<span class="sign">${v.animals.length >= MAX_FARMERS ? 'Full' : `+ Hire ${hireCost(v)}`}</span>`}</button><div class="crew">${barn}</div></div>
-      ${elders()}${truck()}${fox()}</div>
+      ${elders()}${truck()}${fox()}${koi()}</div>
     ${paper ? newspaper(actions) : `<div class="dock">${buildMenu}${done && !show ? '' : `<div class="bubble">${bubble}</div>`}${end}</div>`}
     ${done || show ? '' : `<div class="links">${daily === today() ? '' : '<button class="link" data-act="daily">Play today\'s village</button>'}
       <button class="link" data-act="new">Start a new village</button>
@@ -649,6 +653,13 @@ document.addEventListener('click', (e) => {
     if (buyUpgrade(v, upgrade)) { play('build'); bubble = `<b>Grandpa:</b> "${UPGRADE_NAME[upgrade][0]}, level ${level(v, upgrade)}. Now ${UPGRADE_NAME[upgrade][1]}!"`; }
     menu = null;
   }
+  else if (act === 'koi') { // a little plop and a ring on the water where it was tapped
+    play('drop', { volume: 0.6 });
+    const pond = document.querySelector('.pond')!, r = pond.getBoundingClientRect(), k = el.closest('.koi')!.getBoundingClientRect();
+    pond.insertAdjacentHTML('beforeend', `<span class="ripple" style="left:${k.x + k.width / 2 - r.x}px;top:${k.y + k.height / 2 - r.y}px"></span>`);
+    window.setTimeout(() => document.querySelector('.ripple')?.remove(), 900);
+    return;
+  }
   else if (act === 'truck') { play('horn', { volume: 0.6 }); bubble = `The old truck waits for day ${SEASON_DAYS}, then takes the whole basket to town to pay the fox. Every crop you keep counts!`; }
   else if (crop) buildHere(crop);
   else if (chipEl) {
@@ -710,5 +721,18 @@ storyEl.addEventListener('click', (e) => {
   if (introPage >= 0) playInOrder([['page', 0.3], ...INTRO[introPage].sfx]);
 });
 story();
+
+// Installed on a phone, the app can keep running an old version for a long time: whenever it opens or comes back
+// to the screen, check the site for a newer build and reload into it (the farm is saved, so nothing is lost).
+const mine = document.querySelector<HTMLScriptElement>('script[src*="assets/index-"]')?.src.match(/index-[\w-]+\.js/)?.[0];
+async function checkUpdate() {
+  if (!mine || document.hidden || show) return; // not mid-show: never yank the screen during a day
+  try {
+    const live = (await (await fetch(`./?check=${Date.now()}`, { cache: 'no-store' })).text()).match(/index-[\w-]+\.js/)?.[0];
+    if (live && live !== mine) location.replace(`./?seed=${v.seed}&v=${live}`); // a new address, so no cached copy
+  } catch { /* offline: keep playing this version */ }
+}
+document.addEventListener('visibilitychange', checkUpdate);
+window.setTimeout(checkUpdate, 3000);
 
 load();
