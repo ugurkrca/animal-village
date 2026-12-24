@@ -106,6 +106,39 @@ blur, nothing touching the cell edges, no other characters.
 
 2 cells: empty bed, loaded bed. The engine shudder, exhaust and drive-off are CSS (index.html), not drawn frames.
 
+## The koi (pond)
+
+Seen from above, swimming in the pond. The game swims it in an oval and turns it to face the way it goes,
+so it must face RIGHT in every frame. Row 2 plays when the player taps it.
+
+```
+Create a pixel-art SPRITE SHEET of one koi fish for a cozy farming game.
+Match the attached sprites exactly: same chunky pixel size, same dark
+brown outline (#3B2F22), same warm soft colours, flat shading with 2-3
+tones per colour.
+
+CHARACTER: a cute, chubby koi fish seen from directly ABOVE (top-down,
+as if looking down into a pond), facing RIGHT, head on the right.
+- A plump rounded body, wider at the head, tapering to the tail.
+- Creamy white scales with big soft orange-red patches (a classic
+  red-and-white koi), one patch on top of the head.
+- Two small dark eyes on the sides of the head, a tiny pair of whiskers.
+- Flowing, translucent orange fins on both sides and a wide fan tail.
+- Friendly and cute, like a small pet.
+
+LAYOUT: 4 columns x 2 rows of equal wide cells (2:1, wider than tall) on
+a flat, plain cyan (#00FFFF) background. The fish is the same size and
+in the same place in every cell.
+Row 1: swimming, the tail and body swaying gently left and right
+(4 frames of a smooth loop).
+Row 2: happy surprise when tapped: the fish flicks its tail hard, its
+fins spread wide and a few small white bubbles pop up from its mouth.
+
+DO NOT: no water, no ripples, no lily pads, no background scenery, no
+text, no shadows on the background, no anti-aliasing or blur, nothing
+touching the cell edges, side view (it must be seen from above).
+```
+
 ## Comic: intro (4 panels) and endings
 
 Attach art/source/grandma.png, art/source/grandpa.png, art/source/fox.png (and art/source/farm-map.png, pig.png)

@@ -62,7 +62,6 @@ export type DayEvent =
   | { kind: 'heat' } // snackers eat twice as much
   | { kind: 'market' } // fields sell back for more
   | { kind: 'festival' } // friends working together get a bigger bonus
-  | { kind: 'grumpy'; animal: number } // one farmer refuses to work
   | { kind: 'snow' }; // everything grows less, but it's too cold to snack
 const SNOW_GROWTH = 0.7;
 const EVENT_CHANCE = 1 / 3;
@@ -194,7 +193,6 @@ function rollEvent(v: Village): DayEvent | null {
   const options: DayEvent[] = [
     { kind: 'rain', crop: crops[Math.floor(r() * crops.length)] ?? 'corn' },
     { kind: 'heat' }, { kind: 'market' }, { kind: 'festival' }, { kind: 'snow' },
-    ...(v.animals.length > 1 ? [{ kind: 'grumpy', animal: Math.floor(r() * v.animals.length) } as DayEvent] : []),
   ];
   return options[Math.floor(r() * options.length)];
 }
@@ -258,7 +256,6 @@ export function runDay(v: Village, assign: Assignment): FieldResult[] {
     let produced = 0, eaten = 0;
     const workers: WorkerResult[] = [];
     const ev = v.event;
-    if (ev?.kind === 'grumpy') here.delete(ev.animal); // stays in bed
     for (const id of here) {
       const a = v.animals[id];
       const withFriend = here.has(a.friend), withRival = here.has(a.rival);

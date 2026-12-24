@@ -178,7 +178,7 @@ About 1 day in 3 (never day 1) brings an event, **announced in the morning befor
 - **Hot day:** snackers eat twice as much
 - **Market day:** fields sell for 80% instead of 50%
 - **Harvest festival:** friends side by side get a bigger bonus
-- **Grumpy morning:** one farmer sulks in the barn and can't be placed
+- ~~**Grumpy morning:** one farmer sulks in the barn~~ (cut 2026-12-24: no decision, just a random lost worker)
 - **Snow day:** everything grows 30% less, but it's too cold to snack (snackers become your best workers for a day); light snow falls all day
 
 📋 Later: the sun and moon announce the events ("Market day tomorrow, dear").

@@ -159,6 +159,8 @@ def main():
     save(couple(SRC / 'fox.png', rows=6, still=(5,)), OUT / 'fox.png')  # idle, talk, walk right, rub hands, look around, tantrum
     save(reduce_palette(redraw_outline(drop_crumbs(to_art_pixels(SRC / 'truck.png', 2, 1, 96, strict=True))), 32), OUT / 'truck.png')  # empty, loaded
 
+    # the pond koi, seen from above, facing right: 4 wide frames (2 cells each) of swimming, then 4 of the tapped flick with bubbles
+    save(reduce_palette(redraw_outline(to_art_pixels(SRC / 'koi.png', 8, 2, 32), min_size=12), 32), OUT / 'koi.png')
     save(farm_map(SRC / 'farm-map.png'), OUT / 'terrain' / 'farm.png')
     for name, tile in crop_stages(SRC / 'crops-stages.png').items():
         save(tile, OUT / 'crops' / f'{name}.png')

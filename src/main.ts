@@ -62,6 +62,7 @@ function load() {
       const old = v as unknown as { harvest?: number; basket?: Record<Crop, number> };
       if (v.coins == null) Object.assign(v, { coins: old.harvest ?? 0, season: 1, foxPrice: FOX.base }); // from before the fox
       if (old.basket) { v.coins += Object.values(old.basket).reduce((a, b) => a + b, 0); delete old.basket; } // from the daily-truck days: crops are the money now
+      if ((v.event?.kind as string) === 'grumpy') v.event = null; // that event was cut
       known = new Set(s.known);
       bubble = `Welcome back. Day ${v.day}.`;
       // once per calendar day, steady workers bring in a day's harvest; never in a daily village (fair scores)
@@ -95,7 +96,6 @@ function eventText(e: DayEvent) {
     case 'heat': return '<b>Hot day!</b> Snackers eat twice as much today.';
     case 'market': return `<b>Market day!</b> A field sold back today fetches more.`;
     case 'festival': return '<b>Harvest festival!</b> Friends working side by side do even better today.';
-    case 'grumpy': return `<b>${v.animals[e.animal].name} woke up grumpy</b> and won't work today.`;
     case 'snow': return '<b>Snow day!</b> Everything grows less, but it is too cold to snack: nobody eats today.';
   }
 }
@@ -112,7 +112,6 @@ function place(id: number, plot: number | null) {
   }
   const crop = cropAt(plot);
   if (!crop) { bubble = 'Build a field there first.'; return; }
-  if (v.event?.kind === 'grumpy' && v.event.animal === id) { bubble = `${a.name}: "Not today. Leave me alone."`; return; }
   if (!canPlace(v, assign, id, plot)) { bubble = 'Only two animals fit on a field.'; return; }
   assign[id] = plot;
   play('drop');
@@ -174,15 +173,13 @@ const notes = (a: Animal) =>
 
 function chip(a: Animal) {
   const plot = assign[a.id];
-  const sulking = !show && v.event?.kind === 'grumpy' && v.event.animal === a.id;
-  const row = selected === a.id ? ROW.happy : sulking ? ROW.grumpy : plot == null ? ROW.idle : fieldRow(a, plot);
+  const row = selected === a.id ? ROW.happy : plot == null ? ROW.idle : fieldRow(a, plot);
   // during the show the reaction appears over the animal, field by field
   let say = show?.phase === 2 && plot != null && (row === ROW.eat || row === ROW.grumpy)
     ? `<span class="say" style="animation-delay:${fieldOrder(plot) * 0.3}s">${row === ROW.eat ? 'nom nom!' : 'hmph!'}</span>` : '';
   // the next morning, each farmer who worked says how it went, right above its head
   const worked = morning && !show ? report?.find((f) => f.workers.some((w) => w.id === a.id)) : undefined;
   if (worked) say = `<span class="say line" style="animation-delay:${0.2 + a.id * 0.35}s">${line(a, worked.crop, v.day + a.id)}</span>`;
-  if (sulking) say = '<span class="say">zzz... no.</span>';
   return `<button class="chip ${selected === a.id ? 'sel' : ''}" data-animal="${a.id}" aria-label="${a.name} the ${a.species}">
     ${say}${sprite(a, row)}<span class="name">${a.name}</span></button>`;
 }
@@ -459,7 +456,6 @@ function finishDay() {
     return [w.withFriend && a.id < a.friend && fill(FRIEND_LINE, { a: a.name, b: v.animals[a.friend].name }),
       w.withRival && a.id < a.rival && fill(RIVAL_LINE, { a: a.name, b: v.animals[a.rival].name })].filter(Boolean);
   })).join(' ');
-  if (v.event?.kind === 'grumpy') assign[v.event.animal] = null;
   bubble = seasonOver(v) ? 'The fox steps out of his car, briefcase in hand...'
     : `A new morning. Yesterday brought in <b>+${dayTotal(report ?? [])}</b>. ${pairs}`
       + (left <= 4 ? ` <b>${left} day${left === 1 ? '' : 's'} until the fox comes</b>${need > 0 ? `, ${need} crops short.` : '. You have enough!'}` : '');
@@ -656,8 +652,12 @@ document.addEventListener('click', (e) => {
   else if (act === 'koi') { // a little plop and a ring on the water where it was tapped
     play('drop', { volume: 0.6 });
     const pond = document.querySelector('.pond')!, r = pond.getBoundingClientRect(), k = el.closest('.koi')!.getBoundingClientRect();
-    pond.insertAdjacentHTML('beforeend', `<span class="ripple" style="left:${k.x + k.width / 2 - r.x}px;top:${k.y + k.height / 2 - r.y}px"></span>`);
-    window.setTimeout(() => document.querySelector('.ripple')?.remove(), 900);
+    const x = k.x + k.width / 2 - r.x, y = k.y + k.height / 2 - r.y, fish = el.closest('.koi')!;
+    // the swim keeps going (same animation name); only the tail switches to the flick row
+    fish.className = 'koi flick';
+    pond.insertAdjacentHTML('beforeend', `<span class="ripple" style="left:${x}px;top:${y}px"></span>`
+      + [0, 1, 2].map((i) => `<span class="bubble-up" style="left:${x - 6 + i * 5}px;top:${y - 4 - i * 3}px;animation-delay:${i * 0.15}s"></span>`).join(''));
+    window.setTimeout(() => { document.querySelectorAll('.ripple, .bubble-up').forEach((n) => n.remove()); fish.className = 'koi'; }, 1400);
     return;
   }
   else if (act === 'truck') { play('horn', { volume: 0.6 }); bubble = `The old truck waits for day ${SEASON_DAYS}, then takes the whole basket to town to pay the fox. Every crop you keep counts!`; }

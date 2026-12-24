@@ -15,6 +15,8 @@
   <meta name="claude:search" content="A cute pixel-art farming game where animal villagers work your fields. Place pigs, sheep, horses and cows on crops, listen to what they say to learn who likes what, build new fields and store enough harvest before winter. A cozy farm sim in the style of mobile village builders.">
   <style>
     :root { color-scheme: only light; }
+    /* Samsung Internet ignores "only light" but leaves pages alone that style dark mode themselves: this is our "dark mode", the same colours */
+    @media (prefers-color-scheme: dark) { :root { color-scheme: only light; } }
     * { box-sizing: border-box; }
     body { margin: 0; font: 15px/1.35 ui-monospace, Menlo, monospace; color: #3b2f22; -webkit-tap-highlight-color: transparent;
       background: #6c9a54 url(sprites/terrain/grass.png) 0 0 / 64px; image-rendering: pixelated; }
@@ -97,12 +99,16 @@
     .barn-art:active { translate: 0 1px; }
     /* the market truck idles on the path: engine shudder and exhaust puffs; once loaded it honks and drives off down-left */
     /* the koi swims an oval in the open water of the pond (right of the truck) */
-    .pond { position: absolute; left: 69%; top: 80%; width: 22%; height: 12%; pointer-events: none; }
-    .koi { position: absolute; width: 24px; height: 12px; padding: 0; border: 0; pointer-events: auto; cursor: pointer;
-      background: url(sprites/koi.png) 0 0 / 48px 12px; image-rendering: pixelated; opacity: .92;
-      offset-path: ellipse(42% 36% at 50% 50%); offset-rotate: auto; animation: swim 16s linear infinite, koi-tail .45s steps(1) infinite; }
+    .pond { position: absolute; left: 68%; top: 78.5%; width: 24%; height: 15%; pointer-events: none; }
+    .koi { position: absolute; width: 48px; height: 24px; padding: 0; border: 0; pointer-events: auto; cursor: pointer;
+      background: url(sprites/koi.png) 0 0 / 192px 48px; image-rendering: pixelated; opacity: .94;
+      offset-path: ellipse(36% 26% at 50% 44%); offset-rotate: auto; animation: swim 16s linear infinite, koi-tail 1s steps(4) infinite; }
+    .koi.flick { animation: swim 16s linear infinite, koi-flick .5s steps(4) 2; } /* tapped: row 2, a hard tail flick */
     @keyframes swim { from { offset-distance: 0%; } to { offset-distance: 100%; } }
-    @keyframes koi-tail { 50% { background-position: -24px 0; } }
+    @keyframes koi-tail { to { background-position: -192px 0; } }
+    @keyframes koi-flick { from { background-position: 0 -24px; } to { background-position: -192px -24px; } }
+    .bubble-up { position: absolute; width: 5px; height: 5px; border: 1px solid #fff; border-radius: 50%; pointer-events: none; animation: bubble-up 1.1s ease-out forwards; }
+    @keyframes bubble-up { to { transform: translateY(-22px); opacity: 0; } }
     .ripple { position: absolute; width: 6px; height: 6px; margin: -3px; border: 2px solid #ffffffcc; border-radius: 50%; animation: ripple .9s ease-out forwards; pointer-events: none; }
     @keyframes ripple { to { transform: scale(6, 4); opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .koi { animation: none; } }
@@ -260,7 +266,9 @@
         radial-gradient(2px 2px at 63% 24%, #fff9eb 99%, transparent), radial-gradient(2px 2px at 92% 30%, #fff9eb 99%, transparent); }
     [data-sky=night] #sky { background: rgba(20, 28, 70, .55); }
     [data-sky=night] #sky::after { opacity: 1; }
-        [data-sky] .dock { z-index: 7; } /* the text stays readable at night */
+    [data-sky] .dock { z-index: 7; } /* above the farm's tint, so the text stays readable at night... */
+    .dock::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(20, 28, 70, .4); opacity: 0; transition: opacity .9s ease; }
+    [data-sky=night] .dock::after { opacity: 1; } /* ...but moonlit too, so it doesn't glow like daytime */
     .chip { position: relative; }
     .say { position: absolute; bottom: 100%; left: 50%; z-index: 2; white-space: nowrap; font-size: 11px; font-weight: bold;
       background: #fff9eb; border: 2px solid #3b2f22; border-radius: 8px; padding: 1px 6px; opacity: 0;

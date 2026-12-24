@@ -160,15 +160,13 @@ describe('village', () => {
     expect(sellField(v, 0)).toBe(Math.round(fieldCost({ ...v, built: 0 }) * 0.8));
   });
 
-  it('morning events: rain doubles a crop, a grumpy farmer stays home; same village, same events', () => {
+  it('morning events: rain doubles a crop; same village, same events', () => {
     const v = twoFarmers(3), [a] = v.animals;
     const assign = { [a.id]: 0 };
     v.event = null;
     const normal = runDay(v, assign)[0].produced;
     v.event = { kind: 'rain', crop: 'corn' };
     expect(runDay(v, assign)[0].produced).toBe(normal * 2);
-    v.event = { kind: 'grumpy', animal: a.id };
-    expect(runDay(v, assign)[0].workers).toHaveLength(0);
     const events = (seed: number) => { const w = makeVillage(seed); const out = []; while (!seasonOver(w)) { endDay(w, {}); out.push(w.event?.kind ?? '-'); } return out.join(','); };
     expect(events(5)).toBe(events(5));
     expect(events(5).split(',').filter((k) => k !== '-').length).toBeGreaterThan(1);
